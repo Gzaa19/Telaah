@@ -1,0 +1,40 @@
+%% Updated Domain Model: 001-google-oauth-login
+%% Phase: Analysis & Preliminary Design (Rosenberg & Stephens, Ch. 5, Fig. 5-18 & 5-19)
+%% Reviewed at: Preliminary Design Review (PDR) Gate in ../plan.md
+%% STRICT RULE: Domain classes + attributes discovered during Robustness Analysis; NO methods yet.
+
+classDiagram
+    class ResearcherAccount {
+        +UUID id
+        +String email
+        +String full_name
+        +String avatar_url
+        +Boolean is_active
+        +DateTime last_login_at
+        +DateTime created_at
+        +DateTime updated_at
+    }
+
+    class UserSession {
+        +UUID id
+        +UUID researcher_id
+        +String session_token
+        +DateTime expires_at
+        +Boolean is_active
+        +DateTime created_at
+    }
+
+    class OAuthCredential {
+        +UUID id
+        +UUID researcher_id
+        +String provider
+        +Text encrypted_access_token
+        +Text encrypted_refresh_token
+        +DateTime token_expires_at
+        +Boolean is_drive_granted
+        +DateTime created_at
+        +DateTime updated_at
+    }
+
+    ResearcherAccount o-- UserSession : maintains
+    ResearcherAccount o-- OAuthCredential : owns

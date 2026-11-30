@@ -1,0 +1,32 @@
+%% Updated Domain Model: [FEATURE NAME]
+%% Phase: Analysis & Preliminary Design (Rosenberg & Stephens, Ch. 5, pp. 125-127, Fig. 5-18 & 5-19)
+%% Reviewed at: Preliminary Design Review (PDR) Gate in ../plan.md
+%%
+%% STRICT CANONICAL RULES:
+%% 1. Refine `./domain-model.mmd` with newly discovered domain classes from `./robustness.puml` (Object Discovery).
+%% 2. ADD domain attributes needed to support screen inputs/outputs and scenario data flows.
+%% 3. STILL NO operations/methods (operations are allocated later in `./sequence.puml` and `./class-diagram.mmd`).
+
+classDiagram
+    class DomainConceptA {
+        +UUID id
+        +String name
+        +String status
+        +DateTime createdAt
+    }
+
+    class DomainConceptB {
+        +UUID id
+        +String title
+        +String summary
+        +DateTime updatedAt
+    }
+
+    class NewlyDiscoveredConceptC {
+        +UUID id
+        +String validationCode
+        +DateTime recordedAt
+    }
+
+    DomainConceptA o-- DomainConceptB : has-a
+    DomainConceptB --> NewlyDiscoveredConceptC : references

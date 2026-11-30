@@ -1,0 +1,27 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 60
+
+actor "PENELITI" as Peneliti
+
+rectangle "SISTEM APLIKASI TELAAH" {
+  package "AUTENTIKASI DAN SESI PENGGUNA (UC-01)" {
+    usecase "Login dengan Google OAuth\n& Otorisasi Drive" as LoginOAuth
+    usecase "Memulihkan Izin Akses\nGoogle Drive" as RecoverConsent
+    usecase "Logout" as Logout
+  }
+}
+
+' Asosiasi Peneliti
+Peneliti -- LoginOAuth
+Peneliti -- Logout
+
+' Relasi Extend (Base <.. Extension)
+LoginOAuth <.. RecoverConsent : <<extend>>
+@enduml

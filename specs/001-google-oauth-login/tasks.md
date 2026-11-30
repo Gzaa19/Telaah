@@ -1,8 +1,8 @@
 # Tasks: Google OAuth Login & Drive Access Authorization – ICONIX Implementation Plan
 
-**Input**: Design documents from `/specs/001-google-oauth-login/`  
-**Prerequisites**: `plan.md` (PDR & CDR Approved), `spec.md`, `research.md`, `data-model.md`, `contracts/auth-api.yaml`, `quickstart.md`  
-**Methodology Reference**: Doug Rosenberg's ICONIX Process (BCE Architecture: Tests → Entity → Controller → Boundary)  
+**Input**: Design documents from `/specs/001-google-oauth-login/` (`spec.md`, `plan.md`, `./iconix/`, `research.md`, `data-model.md`, `contracts/auth-api.yaml`, `quickstart.md`)  
+**Prerequisites**: `spec.md` (Specification Gate Approved), `plan.md` (PDR & CDR Gates Approved), `./iconix/` artifacts verified, `.specify/memory/constitution.md`  
+**Methodology Reference**: Doug Rosenberg & Matt Stephens (2007), *Use Case Driven Object Modeling with UML* (BCE Architecture: Tests → Entity → Controller → Boundary)  
 
 ---
 

@@ -91,9 +91,10 @@ Given that feature description, do this:
       - If `branch_numbering` was used (and `feature_numbering` was absent), emit a one-line warning: "⚠️ `branch_numbering` in init-options.json is deprecated. Rename to `feature_numbering`."
 
    **Create the directory and spec file**:
-   - `mkdir -p SPECIFY_FEATURE_DIRECTORY`
+   - `mkdir -p SPECIFY_FEATURE_DIRECTORY/iconix`
+   - Copy the Requirements Analysis scaffolds from `.specify/presets/iconix-preset/templates/iconix/` (`gui-storyboard.md`, `domain-model.mmd`, `use-case.puml`, `use-case-scenarios.md`) into `SPECIFY_FEATURE_DIRECTORY/iconix/` and populate them strictly per Rosenberg & Stephens (2007) (`domain-model.mmd` = Mermaid class names + `o--`/`<|--` ONLY, NO attributes/methods; `use-case.puml` = PlantUML; `use-case-scenarios.md` = active-voice Basic & Alternate Courses disintermangled from FRs)
    - Resolve the active `spec-template` through the Spec Kit preset/template resolution stack (equivalent to `specify preset resolve spec-template`)
-   - Copy the resolved `spec-template` file to `SPECIFY_FEATURE_DIRECTORY/spec.md` as the starting point
+   - Copy the resolved `spec-template` file to `SPECIFY_FEATURE_DIRECTORY/spec.md` as the starting point and complete the Specification Gate checklist verifying `./iconix/` artifacts
    - Set `SPEC_FILE` to `SPECIFY_FEATURE_DIRECTORY/spec.md`
    - Persist the resolved path to `.specify/feature.json`:
      ```json
@@ -111,7 +112,7 @@ Given that feature description, do this:
 
 4. Load the resolved active `spec-template` file to understand required sections.
 
-5. **IF EXISTS**: Load `.specify/memory/constitution.md` for project principles and governance constraints.
+5. **IF EXISTS**: Load `.specify/memory/constitution.md` for project principles and governance constraints, AND load `specs/iconix/{use-case-catalog.md,domain-model.mmd,gui-storyboard.md}` as the authoritative system-wide use case scope, domain noun vocabulary, and screen baseline.
 
 6. Follow this execution flow:
     1. Parse user description from arguments

@@ -1,0 +1,53 @@
+@startuml
+' Sequence Diagram: [FEATURE NAME]
+' Phase: Detailed Design (Rosenberg & Stephens, Ch. 8)
+'
+' STRICT RULES:
+' 1. Monochrome black-and-white ONLY (`skinparam monochrome true`, `backgroundColor #FFFFFF`).
+' 2. Model ONLY human actors (`actor`); NO external system actors.
+' 3. Include Basic Course and Alternate Courses (`alt` / `else`) with `note left` scenario text.
+' 4. Every message arrow targeting a class MUST map 1-to-1 to a method in `./class-diagram.mmd`.
+
+autoactivate off
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+actor "Peneliti" as Peneliti
+boundary "[SCR-01: Screen 1]" as Screen1
+control "[FeatureService]" as Service
+entity "[DomainConceptA]" as ConceptA
+entity "[DomainConceptB]" as ConceptB
+boundary "[SCR-02: Screen 2]" as Screen2
+
+note left of Peneliti
+  <b>UC-[XX].1: [Use Case Title]</b>
+  --
+  <b>Basic Course:</b>
+  1. Peneliti mengirim [input] di [SCR-01].
+  2. Sistem memvalidasi [DomainConceptA]
+     dan menyimpan [DomainConceptB].
+  3. [SCR-02] menampilkan hasil.
+
+  <b>Alternate Course (A1):</b>
+  - Bila validasi gagal, [SCR-01]
+    menampilkan pesan kesalahan.
+end note
+
+Peneliti -> Screen1 : submitAction(requestInput)
+Screen1 -> Service : executeAction(requestInput)
+Service -> ConceptA : validateEligibility(requestInput)
+ConceptA --> Service : validationResult
+
+alt [Basic Course: Input Valid]
+  Service -> ConceptB : createOrUpdate(validatedPayload)
+  ConceptB --> Service : persistedConceptB
+  Service -> Screen2 : renderSuccess(persistedConceptB)
+  Screen2 --> Peneliti : displayConfirmation()
+else [Alternate Course A1: Validation Failed]
+  Service -> Screen1 : renderValidationError(validationResult.errors)
+  Screen1 --> Peneliti : displayInlineErrors()
+end
+@enduml

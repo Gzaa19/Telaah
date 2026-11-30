@@ -4,9 +4,9 @@ description: "Actionable, dependency-ordered tasks for UC-04 Template-Based Pape
 
 # Tasks: UC-04 Template-Based Paper Outline Generation – ICONIX Implementation Plan
 
-**Input**: Design documents from `/specs/004-paper-outline-generation/` (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/outline-api.md`, `quickstart.md`)  
-**Prerequisites**: `plan.md` (PDR & CDR Approved), `spec.md`, `research.md`, `data-model.md`, Telaah Constitution v1.3.0  
-**Methodology Reference**: Doug Rosenberg's ICONIX Process (BCE Architecture: Tests → Entity → Controller → Boundary)  
+**Input**: Design documents from `/specs/004-paper-outline-generation/` (`spec.md`, `plan.md`, `./iconix/`, `research.md`, `data-model.md`, `contracts/outline-api.md`, `quickstart.md`)  
+**Prerequisites**: `spec.md` (Specification Gate Approved), `plan.md` (PDR & CDR Gates Approved), `./iconix/` artifacts verified, `.specify/memory/constitution.md`  
+**Methodology Reference**: Doug Rosenberg & Matt Stephens (2007), *Use Case Driven Object Modeling with UML* (BCE Architecture: Tests → Entity → Controller → Boundary)  
 **Branch**: `004-paper-outline-generation`
 
 ---

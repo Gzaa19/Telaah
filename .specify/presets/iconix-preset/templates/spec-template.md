@@ -1,155 +1,115 @@
-# Feature Specification: [FEATURE NAME] – ICONIX Process
+# Feature Specification: [FEATURE NAME]
 
 **Main Use Case ID**: `UC-[XX]`
 **Feature Branch**: `feat/[###-feature-name]`
 **Created**: [DATE]
 **Status**: Draft
 **Input**: User description: "$ARGUMENTS"
-**Methodology Reference**: Doug Rosenberg & Matt Stephens, *Use Case Driven Object Modeling with UML*
+**ICONIX Feature Artifacts**: `./iconix/` | **System ICONIX Baseline**: [`../iconix/`](../iconix/README.md)
+**Methodology Reference**: Doug Rosenberg & Matt Stephens (2007), *Use Case Driven Object Modeling with UML: Theory and Practice*
 
 ---
 
-## 1. Overview & System Context
-<!-- High-level feature context: target actors, core business value, and problem statement -->
-[Describe the feature scope, target users/roles, and the core problem this feature solves]
+## 1. Overview & Problem Context
+
+<!-- High-level feature context: target actors, problem space, and core user value (technology-agnostic) -->
+[Describe the feature scope, primary/secondary actors, and the research workflow problem this feature solves.]
 
 ---
 
-## 2. GUI Storyboards & Screen Navigation
+## 2. User Scenarios & Verifiable Acceptance Criteria
+
 <!--
-  Rosenberg: "GUI prototype / storyboards anchor the use cases."
-  Map out every screen, dialog, form, and visual transition involved in this feature.
+  Summarize prioritized user scenarios and testable Given/When/Then acceptance criteria here.
+  Full active-voice Basic Course and Alternate Courses MUST be maintained in `./iconix/use-case-scenarios.md`
+  alongside `./iconix/use-case.puml` and `./iconix/gui-storyboard.md`.
 -->
 
-### Screen Inventory
-| Screen / View ID | Screen Name | Key UI Elements | Next Screen / Action Trigger |
-|---|---|---|---|
-| `SCR-01` | [e.g., Proposal Dashboard] | [Filter dropdown, Scheme table, Search bar] | Clicks "Add Scheme" -> `SCR-02` |
-| `SCR-02` | [e.g., Scheme Filter Modal] | [Budget range slider, Category tags, Submit] | Submits form -> Refresh `SCR-01` |
+### Sub-Use Case 1 — `UC-[XX].1`: [Title in Active Verb-Noun Format] (Priority: P1)
 
-### Storyboard Navigation Flow
-```mermaid
-flowchart TD
-    SCR01["SCR-01: Proposal Dashboard"] -->|Clicks 'Add Scheme'| SCR02["SCR-02: Scheme Filter Modal"]
-    SCR02 -->|Validates & Submits| SCR01
-    SCR02 -->|Clicks Cancel| SCR01
-```
+- **Primary Actor**: `[Actor Name]`
+- **Scenario Summary**: [Concise description of what the actor accomplishes and the resulting user-visible outcome]
+- **ICONIX Artifact References**: [`./iconix/gui-storyboard.md`](./iconix/gui-storyboard.md), [`./iconix/use-case.puml`](./iconix/use-case.puml), [`./iconix/use-case-scenarios.md`](./iconix/use-case-scenarios.md)
+
+**Acceptance Scenarios**:
+
+1. **Given** [initial actor/domain state], **When** [actor performs Basic Course action], **Then** [verifiable expected outcome].
+2. **Given** [invalid or incomplete input condition — Alternate Course A1], **When** [actor submits the action], **Then** [verifiable validation feedback without corrupting state].
+3. **Given** [empty state or external/session failure — Alternate Course A2/A3], **When** [the condition occurs], **Then** [verifiable recovery behavior].
 
 ---
 
-## 3. Use Case Model (Doug Rosenberg Canonical)
+## 3. System Requirements
 
-### 3.1 Use Case Diagram (Actors & System Boundary)
 <!--
-  Rosenberg: High-level UML Use Case diagram mapping Actors to Use Cases within System Boundary.
--->
-```mermaid
-flowchart LR
-    subgraph Actors ["Actors"]
-        ACTOR["Actor: Primary Actor<br/>[Role / User]"]
-        EXT_SVC["External System: External Service<br/>[Third-Party Provider]"]
-    end
-
-    subgraph SystemBoundary ["System Boundary: [APPLICATION NAME]"]
-        UC01(["UC-[XX].1: [Primary Sub-Use Case Title]"])
-        UC02(["UC-[XX].2: [Secondary Sub-Use Case Title]"])
-    end
-
-    ACTOR -->|"Triggers"| UC01
-    ACTOR -->|"Triggers"| UC02
-    UC01 <-->|"Data Exchange"| EXT_SVC
-```
-
----
-
-### 3.2 Detailed Use Case Specifications
-
-### UC-[XX].[N]: [Sub-Use Case Title in Verb-Noun format, e.g., Filter Research Schemes]
-
-- **Primary Actor**: [User / Lecturer / Researcher / System Daemon]
-- **Goal in Context**: [What the actor achieves at the end of the interaction]
-- **Preconditions**: [System / actor state that must be true before trigger]
-- **Postconditions (Success Guarantees)**: [System state upon successful completion]
-- **Trigger**: [Event initiating the use case]
-
-#### Basic Course of Events (Sunny Day Flow)
-| Step | Actor Action | System Response |
-|:---:|---|---|
-| 1 | The Actor [initiates action, e.g. accesses scheme filter]. | The System [presents available filter options]. |
-| 2 | The Actor [selects criteria, e.g. budget cap and focus area] and clicks Apply. | The System [validates selected parameters]. |
-| 3 | The Actor [confirms selection]. | The System [queries matching schemes, updates state, and renders results]. |
-
-#### Alternate & Exception Courses (Rainy Day Flows)
-<!-- Document error handling, invalid inputs, network drops, empty states -->
-- **Alt-1: Invalid Criteria Selection**
-  - **At step 2**: If the Actor specifies a negative budget or contradictory dates:
-  - The System displays an inline validation message and keeps the form active.
-- **Alt-2: No Matching Records Found**
-  - **At step 3**: If query returns 0 matching results:
-  - The System displays an empty state with suggested relaxed criteria.
-- **Alt-3: Session Expiry / Unauthorized Access**
-  - **At any step**: If the Actor's auth token has expired:
-  - The System preserves draft input in local storage and redirects to the login screen.
-
----
-
-## 4. Initial Domain Model (Noun-Phrase Extraction)
-<!--
-  Rosenberg Rule (Ch. 2, Fig. 2-2): Extract nouns/noun-phrases from problem statement,
-  requirements, and user vocabulary to form the initial domain class diagram.
-  - Class boxes contain ONLY the class name (NO attributes, NO operations/methods, NO multiplicities yet).
-  - Use ONLY basic domain relationships: Aggregation (`o--`, has-a) and Generalization (`<|--`, is-a).
-  - Do NOT add UI widgets or database/framework technicalities here.
-  (Attributes are added later in Updated Domain Model; operations in Static Class Model.)
+  Rosenberg "Disintermangling" Rule (Ch. 4 p. 86 & Ch. 13 pp. 375-376):
+  - Keep declarative, passive-voice Functional ("System MUST...") and Non-Functional Requirements HERE in `spec.md`.
+  - Keep active-voice runtime dialogue (Basic & Alternate Courses) cleanly separated in `./iconix/use-case-scenarios.md`.
 -->
 
-```mermaid
-classDiagram
-    class DomainEntity1
-    class DomainEntity2
-    class SubEntityA
-    class SubEntityB
+### 3.1 Functional Requirements (FR)
 
-    DomainEntity1 o-- DomainEntity2 : has-a
-    DomainEntity2 <|-- SubEntityA : is-a
-    DomainEntity2 <|-- SubEntityB : is-a
-```
+- **FR-001**: System MUST [specific, testable functional capability].
+- **FR-002**: System MUST [specific validation or business rule].
+- **FR-003**: System MUST [specific domain state persistence or user feedback behavior].
 
-- **[Domain Entity 1]**: [Real-world business concept and role in the domain (without implementation attributes)]
-- **[Domain Entity 2]**: [Real-world business concept and its `has-a` / `is-a` relationship to Entity 1]
+### 3.2 Non-Functional Requirements (NFR)
 
----
+- **NFR-001 (Performance)**: [Measurable responsiveness or throughput requirement].
+- **NFR-002 (Security & Privacy)**: [Authentication, authorization, or research document protection requirement].
+- **NFR-003 (Usability & Reliability)**: [Error recovery, clarity of feedback, or availability requirement].
 
-## 5. Requirements Traceability
+### 3.3 Core Domain Vocabulary Summary
 
-### Functional Requirements (FR)
-- **FR-001**: System MUST [specific capability testable against UC-[ID] step X]
-- **FR-002**: System MUST [validation rule testable against Alt-1]
-- **FR-003**: System MUST [state persistence requirement]
+<!--
+  Brief conceptual glossary matching `./iconix/domain-model.mmd` (Rosenberg Ch. 2).
+  Do NOT list database columns, types, or methods here; `./iconix/domain-model.mmd` contains ONLY class names + has-a/is-a links.
+-->
 
-### Non-Functional Requirements (NFR)
-- **NFR-001 (Performance)**: [e.g., Query latency < 300ms under 50 concurrent requests]
-- **NFR-002 (Security)**: [e.g., Role-based access control; sanitized input against SQLi/XSS]
-- **NFR-003 (Usability)**: [e.g., Conforms to WCAG 2.1 AA accessibility guidelines]
+- **`[DomainConceptA]`**: [Real-world problem-space meaning].
+- **`[DomainConceptB]`**: [Real-world problem-space meaning and its `has-a` / `is-a` relation to `DomainConceptA`].
 
 ---
 
-## 6. Success Criteria & Scope Boundaries
-- **SC-001**: [Measurable outcome, e.g. 100% of valid scheme searches complete within 1 second]
-- **SC-002**: [User efficiency metric, e.g. user completes the flow in <= 3 clicks]
-- **Out of Scope**: [Explicit list of capabilities deferred to future iterations]
+## 4. Success Criteria & Scope Boundaries
+
+### Measurable Success Criteria
+
+- **SC-001**: [Measurable, technology-agnostic user or system outcome].
+- **SC-002**: [Verifiable quality or task-completion criterion].
+
+### Assumptions & Out of Scope
+
+- **Assumptions**: [Documented domain or workflow assumptions].
+- **Out of Scope**: [Capabilities explicitly excluded from this feature iteration].
 
 ---
 
-## 7. Git & Version Control Strategy
-<!-- Mandatory version control policy defined directly from the specification -->
-- **Feature Branch**: `feat/[###-feature-name]`
-- **Conventional Commits Standard**:
-  - `feat(scope)`: New feature or capability
-  - `test(scope)`: Test additions or updates
-  - `refactor(scope)`: Internal structural improvements
-  - `chore(scope)`: Scaffolding, configuration, or documentation
-- **Major Milestone Checkpoints**:
-  - **Milestone 1 (Foundation)**: `feat(core): setup schema migrations and baseline models`
-  - **Milestone 2 (Use Cases)**: `feat(UC-[ID]): complete [Title] use case end-to-end with tests`
-  - **Milestone 3 (Release)**: `chore(release): complete [FEATURE NAME] verification and documentation`
+## 5. ICONIX Requirements Review & Artifact Verification (Specification Gate)
+
+<!--
+  Rosenberg Milestone 1: Requirements Review (Ch. 4, pp. 86-92) + Constitution Specification Gate.
+  All three Requirements Analysis artifacts in `./iconix/` MUST be generated and verified before proceeding
+  to Analysis & Preliminary Design (`./iconix/robustness.puml` & `./iconix/updated-domain-model.mmd` in `plan.md`).
+-->
+
+### Generated Requirements Analysis Artifacts (`./iconix/`)
+
+| Artifact | File Path | Format & Canonical Rule | Generated & Checked |
+| --- | --- | --- | :---: |
+| **GUI Storyboard** | [`./iconix/gui-storyboard.md`](./iconix/gui-storyboard.md) | Markdown + Mermaid navigation flow anchored to Figma screens (`SCR-xx`) | [ ] |
+| **Initial Domain Model** | [`./iconix/domain-model.mmd`](./iconix/domain-model.mmd) | Mermaid `classDiagram` — **noun class names + `o--`/`<|--` ONLY (NO attributes, NO methods, NO multiplicities)** | [ ] |
+| **Use Case Diagram** | [`./iconix/use-case.puml`](./iconix/use-case.puml) | PlantUML `@startuml` monokrom — Aktor manusia saja, `rectangle` + `package`, relasi `<<include>>` & `<<extend>>` | [ ] |
+| **Use Case Scenarios** | [`./iconix/use-case-scenarios.md`](./iconix/use-case-scenarios.md) | Active-voice *Basic Course* & *Alternate Courses* referencing exact `domain-model.mmd` & `gui-storyboard.md` names | [ ] |
+
+### Specification Gate Checklist
+
+| Review Criterion | Status | Verification Notes |
+| --- | :---: | --- |
+| **1. Initial Domain Model Purity** | PENDING / PASS | `./iconix/domain-model.mmd` models problem-space nouns with `has-a`/`is-a` only; zero attributes, methods, GUI screens, or DB tables. |
+| **2. Disintermangled Use Cases & FRs** | PENDING / PASS | Declarative `FR`/`NFR` statements reside in `spec.md`; `./iconix/use-case-scenarios.md` uses active-voice event/response dialogue. |
+| **3. Grounded Screen & Noun Vocabulary** | PENDING / PASS | Every scenario in `./iconix/use-case-scenarios.md` references screens in `./iconix/gui-storyboard.md` and nouns in `./iconix/domain-model.mmd`, covering Sunny & Rainy Days. |
+| **4. Verifiable Acceptance Criteria** | PENDING / PASS | Every `FR` is unambiguous, within scope, and paired with testable acceptance criteria. |
+| **5. Constitution Compliance** | PENDING / PASS | Specification complies with `.specify/memory/constitution.md` Core Principles and Development Constraints. |
+
+*SPECIFICATION GATE STATUS*: **[PENDING / APPROVED TO PROCEED TO PRELIMINARY DESIGN]**

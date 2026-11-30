@@ -1,0 +1,144 @@
+%% Design-Level Class Diagram: 003-document-indexing-embedding
+%% Phase: Detailed Design (Rosenberg & Stephens, Ch. 8 & Ch. 9)
+%% Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+classDiagram
+    class IndexingRouter {
+        <<boundary>>
+        +trigger_indexing(doc_id: UUID) JobResponseDTO
+        +get_job_status(job_id: UUID) JobStatusDTO
+        +get_index_status(doc_id: UUID) IndexStatusDTO
+        +request_reindex(doc_id: UUID) ReindexResponseDTO
+        +get_index_summary(doc_id: UUID) IndexSummaryDTO
+        +similarity_search_verify(query: str, doc_id: UUID, top_k: int) SearchResultDTO
+    }
+
+    class DocumentIndexingService {
+        <<control>>
+        -repo: IndexingRepository
+        -chunk_repo: ChunkMetadataRepository
+        -embedder: LocalEmbeddingProvider
+        -chunker: ChunkingService
+        -cleaner: TextCleaningService
+        -checksum: ChecksumService
+        +validate_document_access(doc_id: UUID, researcher_id: UUID) Document
+        +check_duplicate_fingerprint(doc_id: UUID, fingerprint: str) bool
+        +create_and_enqueue_job(doc_id: UUID, researcher_id: UUID) IndexingJob
+        +update_status(job_id: UUID, stage: str, heartbeat: DateTime) void
+        +finalize_and_notify(index_version_id: UUID) void
+        +handle_failure(job_id: UUID, error: Exception) void
+        +request_reindex(doc_id: UUID, researcher_id: UUID) IndexingJob
+        +similarity_search(query: str, doc_id: UUID, researcher_id: UUID, top_k: int) List~SearchResult~
+    }
+
+    class IndexingRepository {
+        <<control>>
+        -db: AsyncSession
+        +get_document_with_access(doc_id: UUID, researcher_id: UUID) Document
+        +get_extracted_text(doc_id: UUID) ExtractedText
+        +get_extracted_pages(doc_id: UUID) List~ExtractedPage~
+        +find_by_fingerprint(fingerprint: str) DocumentIndexVersion
+        +create_index_version(dto: IndexVersionCreateDTO) DocumentIndexVersion
+        +create_indexing_job(dto: IndexingJobCreateDTO) IndexingJob
+        +update_job_status(job_id: UUID, status: str, stage: str) void
+        +save_chunks_transactional(chunks: List~ChunkWithMeta~, vectors: List~Vector~, index_version_id: UUID) void
+        +archive_index_version(version_id: UUID) void
+        +get_job_with_summary(doc_id: UUID, researcher_id: UUID) IndexSummaryDTO
+        +get_stale_jobs(threshold_minutes: int) List~IndexingJob~
+    }
+
+    class ChunkMetadataRepository {
+        <<control>>
+        -db: AsyncSession
+        +similarity_search(query_vector: Vector, researcher_id: UUID, doc_id: UUID, top_k: int) List~SearchResult~
+        +get_chunk_count(index_version_id: UUID) int
+    }
+
+    class LocalEmbeddingProvider {
+        <<control>>
+        -model_name: str
+        -embedding_dim: int
+        +get_instance() HuggingFaceEmbeddings
+        +embed_batch(texts: List~str~, batch_size: int) List~Vector~
+        +validate_dimensions(vectors: List~Vector~, expected: int) void
+    }
+
+    class ChunkingService {
+        <<control>>
+        -chunk_size: int
+        -chunk_overlap: int
+        +chunk_with_metadata(text: str, pages: List~ExtractedPage~) List~ChunkWithMeta~
+    }
+
+    class TextCleaningService {
+        <<control>>
+        +clean(raw_text: str) str
+        +remove_control_chars(text: str) str
+        +normalize_whitespace(text: str) str
+        +strip_extraction_artifacts(text: str) str
+    }
+
+    class ChecksumService {
+        <<control>>
+        +compute_document_checksum(text: str) str
+        +compute_index_fingerprint(checksum: str, model_name: str, dim: int, chunk_size: int, chunk_overlap: int) str
+    }
+
+    class DocumentIndexVersion {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +String status
+        +String model_name
+        +Integer embedding_dimension
+        +Integer chunk_size
+        +Integer chunk_overlap
+        +String index_fingerprint
+        +Boolean is_active
+        +Integer total_chunks
+        +String failure_reason
+        +mark_indexed(total_chunks: int) void
+        +mark_failed(reason: str) void
+        +set_archived(is_active: bool, status: str) void
+    }
+
+    class DocumentChunk {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +UUID index_version_id
+        +Integer chunk_index
+        +Text chunk_text
+        +Vector_768 embedding
+        +Integer page_number
+        +String section_name
+        +JSONB source_metadata
+    }
+
+    class IndexingJob {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +UUID index_version_id
+        +String status
+        +String current_stage
+        +Integer retry_count
+        +DateTime heartbeat_at
+        +mark_completed() void
+        +mark_failed(reason: str) void
+    }
+
+    IndexingRouter ..> DocumentIndexingService : invokes
+    DocumentIndexingService --> "1" IndexingRepository : delegates
+    DocumentIndexingService --> "1" ChunkMetadataRepository : delegates
+    DocumentIndexingService --> "1" LocalEmbeddingProvider : uses
+    DocumentIndexingService --> "1" ChunkingService : uses
+    DocumentIndexingService --> "1" TextCleaningService : uses
+    DocumentIndexingService --> "1" ChecksumService : uses
+    IndexingRepository --> "0..*" DocumentIndexVersion : manages
+    IndexingRepository --> "0..*" IndexingJob : tracks
+    ChunkMetadataRepository --> "0..*" DocumentChunk : searches
+    DocumentIndexVersion "1" o-- "0..*" DocumentChunk : produces
+    IndexingJob "1" --> "1" DocumentIndexVersion : drives

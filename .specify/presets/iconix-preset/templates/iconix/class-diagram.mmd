@@ -1,0 +1,54 @@
+%% Design-Level Class Diagram (Static Structure): [FEATURE NAME]
+%% Phase: Detailed Design (Rosenberg & Stephens, Ch. 8 pp. 210-217 & Ch. 9 pp. 248-255)
+%% Prerequisite: Preliminary Design Review (PDR) Gate APPROVED in ../plan.md
+%% Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+%%
+%% STRICT CANONICAL RULES:
+%% 1. Converge `updated-domain-model.mmd` with solution-space classes discovered in `sequence.puml`.
+%% 2. Include typed attributes, visibility (+/-), AND concrete operations/methods (with parameter & return types).
+%% 3. Every message arrow targeting a class in `sequence.puml` MUST correspond 1-to-1 to a method here.
+%% 4. Include explicit relationship multiplicities (`1`, `0..1`, `0..*`, `1..*`).
+%% 5. Omit trivial getter/setter noise so architectural responsibilities remain clear.
+
+classDiagram
+    class FeatureRouter {
+        <<boundary>>
+        +submitAction(request: ActionRequestDTO) ActionResponseDTO
+    }
+
+    class FeatureService {
+        <<control>>
+        +executeAction(request: ActionRequestDTO) ActionResponseDTO
+    }
+
+    class DomainConceptA {
+        <<entity>>
+        +UUID id
+        +String name
+        +String status
+        +DateTime createdAt
+        +validateEligibility(request: ActionRequestDTO) ValidationResult
+    }
+
+    class DomainConceptB {
+        <<entity>>
+        +UUID id
+        +UUID conceptAId
+        +String title
+        +String summary
+        +DateTime updatedAt
+        +createOrUpdate(payload: ValidatedPayload) DomainConceptB
+    }
+
+    class NewlyDiscoveredConceptC {
+        <<entity>>
+        +UUID id
+        +String validationCode
+        +DateTime recordedAt
+    }
+
+    FeatureRouter ..> FeatureService : invokes
+    FeatureService --> "1" DomainConceptA : validates
+    FeatureService --> "1" DomainConceptB : manages
+    DomainConceptA "1" o-- "0..*" DomainConceptB : has-a
+    DomainConceptB "1" --> "0..*" NewlyDiscoveredConceptC : records

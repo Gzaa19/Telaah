@@ -1,0 +1,30 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 60
+
+actor "PENELITI" as Peneliti
+
+rectangle "SISTEM APLIKASI TELAAH" {
+  package "KONEKSI GOOGLE DRIVE DAN IMPOR DOKUMEN (UC-02)" {
+    usecase "Menelusuri dan Mencari\nDokumen Google Drive" as BrowseDrive
+    usecase "Mengimpor dan Mengekstrak\nDokumen Penelitian" as ImportDoc
+    usecase "Mengulang Impor\nDokumen Gagal" as RetryImport
+    usecase "Mengindeks Dokumen &\nEmbedding Lokal (UC-03)" as IndexDoc
+  }
+}
+
+' Asosiasi Peneliti
+Peneliti -- BrowseDrive
+Peneliti -- ImportDoc
+
+' Relasi Include (Base ..> Included) & Extend (Base <.. Extension)
+BrowseDrive <.. ImportDoc : <<extend>>
+ImportDoc <.. RetryImport : <<extend>>
+ImportDoc ..> IndexDoc : <<include>>
+@enduml

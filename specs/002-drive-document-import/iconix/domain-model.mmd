@@ -1,0 +1,13 @@
+%% Initial Domain Model: 002-drive-document-import
+%% Phase: Requirements Analysis (Rosenberg & Stephens, Ch. 2, Fig. 2-2)
+%% STRICT RULE: Problem-space noun classes + has-a / is-a ONLY (NO attributes, NO methods, NO multiplicities).
+
+classDiagram
+    class ResearcherAccount
+    class Document
+    class ExtractedText
+    class ExtractedPage
+
+    ResearcherAccount o-- Document : has-a
+    Document o-- ExtractedText : has-a
+    ExtractedText o-- ExtractedPage : has-a

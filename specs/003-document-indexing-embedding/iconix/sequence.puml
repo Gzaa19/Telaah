@@ -1,0 +1,129 @@
+@startuml
+autoactivate off
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+actor "Peneliti" as Peneliti
+control "ImportDocumentTask\n(UC-02 <<include>>)" as UpstreamTask
+boundary "IndexingRouter" as Router
+boundary "SCR-05: LibraryUI" as LibraryUI
+boundary "SCR-06: DetailUI" as DetailUI
+boundary "SCR-07: ReindexModal" as ConfirmUI
+control "DocumentIndexingService" as Svc
+control "IndexingRepository" as Repo
+control "ChunkMetadataRepository" as ChunkRepo
+control "ChecksumService" as Checksum
+control "IndexingPipelineWorker" as Worker
+control "TextCleaningService" as Cleaner
+control "ChunkingService" as Chunker
+control "LocalEmbeddingProvider" as Embedder
+entity "Document" as DocE
+entity "ExtractedText" as TextE
+entity "DocumentIndexVersion" as VersionE
+entity "IndexingJob" as JobE
+entity "DocumentChunk" as ChunkE
+
+note left of Peneliti
+  <b>UC-03: Core Indexing Pipeline</b>
+  1. Trigger (<<include>> dari UC-02) masuk ke IndexingRouter -> validasi akses & status extracted -> hitung fingerprint.
+  2. Buat DocumentIndexVersion & IndexingJob (queued) -> jalankan worker async.
+  3. Clean -> chunk + metadata -> embed lokal ("passage: ", 768d) -> simpan batch -> indexed.
+  --
+  <b>UC-03a / UC-03b / UC-03c (<<extend>>):</b>
+  4. Peneliti pantau status & uji similarity search ("query: ") di SCR-05/06; retry & re-index (arsip versi lama) di SCR-07.
+end note
+
+== UC-03: Document Indexing and Local Embedding ==
+
+UpstreamTask -> Router : trigger_indexing(doc_id, researcher)
+Router -> Svc : validate_document_access(doc_id, researcher_id)
+Svc -> Repo : get_document_with_access(doc_id, researcher_id)
+Repo -> DocE : verify_owner_and_extracted()
+DocE --> Repo : document_record
+Repo -> TextE : get_extracted_text(doc_id)
+TextE --> Repo : extracted_text
+Repo --> Svc : (document_record, extracted_text)
+
+Svc -> Checksum : compute_index_fingerprint(extracted_text, model_cfg, chunk_cfg)
+Checksum --> Svc : fingerprint
+Svc -> Svc : check_duplicate_fingerprint(doc_id, fingerprint)
+Svc -> Repo : find_by_fingerprint(fingerprint)
+Repo -> VersionE : select_active_by_fingerprint()
+
+alt A5: Duplicate Active Fingerprint Exists
+    VersionE --> Repo : existing_version
+    Repo --> Svc : existing_version
+    Svc --> Router : reject_duplicate_409()
+else Basic Course: Unique Fingerprint (or Retry UC-03b)
+    VersionE --> Repo : None
+    Svc -> Svc : create_and_enqueue_job(doc_id, researcher_id)
+    Svc -> Repo : create_index_version(dto)
+    Repo -> VersionE : insert(status="queued", is_active=True)
+    Svc -> Repo : create_indexing_job(dto)
+    Repo -> JobE : insert(status="queued")
+    Router -> Worker : run_indexing_pipeline(job_id)
+    Router --> UpstreamTask : JobResponseDTO(202 Accepted)
+
+    note over Worker, Embedder : Async BackgroundTasks + asyncio.to_thread()
+    Worker -> Repo : update_job_status(job_id, "running", "cleaning")
+    Worker -> Cleaner : clean(raw_text)
+    Cleaner --> Worker : cleaned_text
+
+    Worker -> Repo : update_job_status(job_id, "running", "chunking")
+    Worker -> Chunker : chunk_with_metadata(cleaned_text, pages)
+    Chunker --> Worker : chunks_with_meta
+
+    Worker -> Repo : update_job_status(job_id, "running", "embedding")
+    Worker -> Embedder : embed_batch(chunks_with_meta, batch_size)
+    Embedder --> Worker : vectors_768
+    Worker -> Embedder : validate_dimensions(vectors_768, 768)
+
+    alt Basic Course: Dimensions Valid
+        Worker -> Repo : update_job_status(job_id, "running", "storing")
+        Worker -> Repo : save_chunks_transactional(chunks_with_meta, vectors_768, version_id)
+        Repo -> ChunkE : bulk_insert()
+        Worker -> Svc : finalize_and_notify(version_id)
+        Svc -> VersionE : mark_indexed(total_chunks)
+        Svc -> JobE : mark_completed()
+    else A2 / A3 / A4: Empty Text, Model Load Error, or Dimension Mismatch
+        Worker -> Svc : handle_failure(job_id, error)
+        Svc -> VersionE : mark_failed(safe_reason)
+        Svc -> JobE : mark_failed(safe_reason)
+    end
+end
+
+== UC-03a: Monitor Status & Verify Similarity Search ==
+
+Peneliti -> LibraryUI : poll_status(doc_id)
+LibraryUI -> Router : get_index_summary(doc_id, researcher)
+Router -> Repo : get_job_with_summary(doc_id, researcher_id)
+Repo --> Router : IndexSummaryDTO
+Router --> LibraryUI : IndexSummaryDTO
+
+Peneliti -> DetailUI : submit_similarity_query(query, doc_id)
+DetailUI -> Router : similarity_search_verify(query, doc_id, researcher)
+Router -> Svc : similarity_search(query, doc_id, researcher_id, top_k)
+Svc -> Embedder : embed_batch(["query: " + query], 1)
+Embedder --> Svc : query_vector
+Svc -> ChunkRepo : similarity_search(query_vector, researcher_id, doc_id, top_k)
+ChunkRepo -> ChunkE : cosine_distance_search()
+ChunkE --> ChunkRepo : ranked_chunks
+ChunkRepo --> Svc : List[SearchResult]
+Svc --> Router : SearchResultDTO
+Router --> DetailUI : render_matches()
+
+== UC-03c: Re-index Document with Version Archival ==
+
+Peneliti -> ConfirmUI : confirm_reindex(doc_id)
+ConfirmUI -> Router : request_reindex(doc_id, researcher)
+Router -> Svc : request_reindex(doc_id, researcher_id)
+Svc -> Repo : archive_index_version(active_version_id)
+Repo -> VersionE : set_archived(is_active=False, status="archived")
+Svc -> Repo : create_index_version(new_dto)
+Svc -> Repo : create_indexing_job(new_job_dto)
+Router -> Worker : run_indexing_pipeline(new_job_id)
+Router --> ConfirmUI : ReindexResponseDTO
+@enduml

@@ -1,0 +1,118 @@
+@startuml
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+note as UC04_TEXT
+  <b>UC-04.1..UC-04.5: Penyusunan Kerangka Artikel Berbasis Templat ICICoS</b>
+  --
+  <b>Basic Course:</b>
+  1. Peneliti pilih dokumen Indexed, templat iciCos, & bahasa di SCR-01 -> validasi akses & concurrent guard -> SCR-02.
+  2. Baca templat statis (docx/tex/yaml) -> bentuk OutlineDefinition -> ambil DocumentChunk per field ->
+     sintesis SectionField via LLM (atau [NEEDS INPUT]) -> validasi struktur -> simpan PaperOutline v1 -> SCR-03.
+  3. UC-04.2 (<<extend>>): Tinjau SourceReference & edit SectionField -> tandai Edited.
+  4. UC-04.3 (<<extend>>): Regenerasi (fork vX+1, pertahankan Edited kecuali Reset All).
+  5. UC-04.4 (<<extend>>): Cek sisa [NEEDS INPUT] -> konfirmasi -> kunci Approved (edit pasca-approve mem-fork vX+1 Draft).
+
+  <b>Alternate Courses:</b>
+  - <b>A1/A8:</b> Dokumen belum Indexed / generasi ganda aktif -> tolak di SCR-01 / SCR-03.
+  - <b>A2/A3 (UC-04.5 - <<extend>>):</b> Templat hilang/korup -> SCR-05; beda DOCX vs LaTeX -> preseden DOCX + catatan peringatan.
+  - <b>A6/A7:</b> Validasi struktur gagal (>2x retry) / LLM timeout -> tandai Failed di SCR-02.
+end note
+
+actor "Peneliti" as Researcher
+
+boundary "SCR-01: Workspace Setup &\nTemplate Selection" as B_SCR01
+boundary "SCR-02: Generation\nProgress Modal" as B_SCR02
+boundary "SCR-03: Academic Outline\nEditorial Canvas" as B_SCR03
+boundary "SCR-04: Version History\nDrawer" as B_SCR04
+boundary "SCR-05: Template Diagnostic\nModal" as B_SCR05
+boundary "LLM Provider Gateway" as B_LLM
+
+control "Validate Access, Indexed Status,\n& Concurrent Guard" as C_ValidateReq
+control "Parse & Diagnose Template Files" as C_ParseTmpl
+control "Retrieve Targeted Chunks\nper Section Field" as C_Retrieve
+control "Synthesize Section Fields via LLM" as C_Synthesize
+control "Validate Structure & Retry" as C_ValidateOut
+control "Persist Outline, Sections,\nFields & Provenance" as C_SaveOutline
+control "Load Section & Source Provenance" as C_LoadSection
+control "Save Manual Edit & Mark Edited" as C_SaveEdit
+control "Fork Outline Version &\nPreserve Edited Sections" as C_ForkRegen
+control "Check NEEDS INPUT &\nLock Approved Outline" as C_Approve
+control "Fork New Draft on\nPost-Approval Edit" as C_ForkApproved
+control "Load Version History" as C_ListVersions
+control "Handle Generation or\nTemplate Failure" as C_Fail
+
+entity "DocumentIndexVersion" as E_DocIdx
+entity "DocumentChunk" as E_Chunk
+entity "PaperTemplate" as E_Template
+entity "PaperOutline" as E_Outline
+entity "OutlineSection" as E_Section
+entity "SectionField" as E_Field
+entity "SourceReference" as E_Ref
+
+UC04_TEXT -[hidden]-> Researcher
+
+Researcher --> B_SCR01 : selects doc, template, language & clicks Generate
+B_SCR01 --> C_ValidateReq : submits generation request
+C_ValidateReq --> E_DocIdx : verifies ownership & status == indexed
+C_ValidateReq --> E_Outline : checks active job & creates v1 (preparing)
+C_ValidateReq --> C_Fail : A1: not indexed / A8: 409 active job
+C_ValidateReq --> B_SCR02 : opens progress modal
+C_ValidateReq --> C_ParseTmpl : starts pipeline
+
+C_ParseTmpl --> E_Template : reads docx, tex, outline-sections.yaml
+C_ParseTmpl --> C_Fail : A2: missing or corrupt template files
+C_ParseTmpl --> C_Retrieve : delivers OutlineDefinition (A3: DOCX precedence)
+C_Retrieve --> E_Chunk : cosine search top-k chunks per field
+C_Retrieve --> C_Synthesize : passes field rules + chunk contexts
+C_Synthesize --> B_LLM : requests structured JSON synthesis
+C_Synthesize --> C_Fail : A7: LLM timeout
+C_Synthesize --> C_ValidateOut : candidate fields + [NEEDS INPUT]
+C_ValidateOut --> C_Synthesize : A6: schema mismatch (retry <= 2)
+C_ValidateOut --> C_Fail : A6: retries exhausted
+C_ValidateOut --> C_SaveOutline : valid structure
+
+C_SaveOutline --> E_Outline : marks status = ready
+C_SaveOutline --> E_Section : writes ordered sections
+C_SaveOutline --> E_Field : writes structured fields
+C_SaveOutline --> E_Ref : writes chunk & page provenance
+C_SaveOutline --> B_SCR03 : displays ready draft
+
+C_Fail --> E_Outline : marks status = failed
+C_Fail --> B_SCR02 : shows retryable failure notice
+C_Fail --> B_SCR05 : UC-04.5: shows template diagnostics
+
+Researcher --> B_SCR03 : selects section / edits field
+B_SCR03 --> C_LoadSection : requests section & provenance
+C_LoadSection --> E_Section : reads section
+C_LoadSection --> E_Field : reads fields
+C_LoadSection --> E_Ref : reads provenance
+C_LoadSection --> B_SCR03 : returns section & source excerpts
+B_SCR03 --> C_SaveEdit : submits edited field text
+C_SaveEdit --> E_Field : updates text & sets is_edited = true
+C_SaveEdit --> E_Section : sets section_status = edited
+C_SaveEdit --> B_SCR03 : renders Edited badge
+
+Researcher --> B_SCR03 : clicks Regenerate or Approve
+B_SCR03 --> C_ForkRegen : confirms regenerate (preserve Edited / Reset All)
+C_ForkRegen --> E_Outline : creates Draft vX+1
+C_ForkRegen --> E_Section : clones Edited sections if preserved
+C_ForkRegen --> C_Retrieve : re-synthesizes non-edited fields
+
+B_SCR03 --> C_Approve : requests approval
+C_Approve --> E_Field : counts remaining [NEEDS INPUT]
+C_Approve --> E_Outline : sets approval_status = approved & approved_at
+C_Approve --> B_SCR03 : renders Approved badge
+
+B_SCR03 --> C_ForkApproved : A1 (UC-04.4): edits Approved outline
+C_ForkApproved --> E_Outline : clones immutable Approved into Draft vX+1
+C_ForkApproved --> B_SCR03 : opens editable vX+1
+
+Researcher --> B_SCR04 : views or switches versions
+B_SCR04 --> C_ListVersions : requests version list
+C_ListVersions --> E_Outline : reads versions by document
+C_ListVersions --> B_SCR04 : returns version history
+@enduml

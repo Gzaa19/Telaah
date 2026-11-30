@@ -1,0 +1,137 @@
+@startuml
+' Sequence Diagram: 002-drive-document-import (UC-02a, UC-02, UC-02b)
+' Phase: Detailed Design (Rosenberg & Stephens, Ch. 8)
+' Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+autoactivate off
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+actor "Peneliti" as Researcher
+boundary "SCR-02: BrowserUI" as BrowserUI
+boundary "DriveRouter" as DriveRtr
+control "DriveService" as DriveSvc
+control "DriveTokenService" as TokenSvc
+entity "OAuthCredential" as Credential
+boundary "GoogleDriveGateway" as GDriveAPI
+boundary "SCR-03: ConfirmUI" as ConfirmUI
+boundary "SCR-04: ProgressUI" as ProgressUI
+boundary "DocumentRouter" as DocRtr
+control "DocumentService" as DocSvc
+control "DocumentRepository" as DocRepo
+control "ImportDocumentTask" as Worker
+control "TextExtractor" as Extractor
+entity "Document" as DocEntity
+entity "ExtractedText" as TextEntity
+entity "ExtractedPage" as PageEntity
+
+note left of Researcher
+  <b>UC-02a: Browse & Search Drive Files</b>
+  1. Peneliti telusuri/cari berkas di SCR-02 -> DriveTokenService validasi/refresh token ->
+     DriveService ambil daftar berkas PDF/DOCX dari Google Drive API.
+  --
+  <b>UC-02 & UC-02b: Import, Extract, & Retry</b>
+  2. Konfirmasi di SCR-03 -> cek duplikasi -> enqueue ImportDocumentTask -> pantau di SCR-04.
+  3. Worker unduh berkas -> TextExtractor ekstrak halaman -> simpan ExtractedText & ExtractedPage ->
+     tandai extracted & trigger UC-03 (atau tandai failed + Retry bila gagal).
+end note
+
+== UC-02a: Browse and Search Drive Files ==
+
+Researcher -> BrowserUI : browse_or_search(folder_id, q)
+BrowserUI -> DriveRtr : list_drive_files(folder_id, q, page_token)
+DriveRtr -> TokenSvc : get_valid_access_token(researcher_id)
+TokenSvc -> Credential : load_by_researcher(researcher_id)
+Credential --> TokenSvc : oauth_cred
+
+alt A1: Token Expired & Refreshable
+    TokenSvc -> TokenSvc : refresh_token(oauth_cred)
+    TokenSvc -> Credential : update_tokens(new_access_token, new_expiry)
+    TokenSvc --> DriveRtr : valid_access_token
+    DriveRtr -> DriveSvc : list_files(valid_access_token, folder_id, q, page_token)
+    DriveSvc -> GDriveAPI : files_list(valid_access_token, folder_id, q)
+    GDriveAPI --> DriveSvc : drive_items
+    DriveSvc --> DriveRtr : DriveFileListResponse
+    DriveRtr --> BrowserUI : DriveFileListResponse
+    BrowserUI --> Researcher : render_files_and_breadcrumbs()
+else A1 Error: Refresh Token Revoked
+    TokenSvc --> DriveRtr : raise RefreshError
+    DriveRtr --> BrowserUI : auth_reconnect_required()
+    BrowserUI --> Researcher : show_drive_reconnect_prompt()
+else Basic Course: Access Token Valid
+    TokenSvc --> DriveRtr : valid_access_token
+    DriveRtr -> DriveSvc : list_files(valid_access_token, folder_id, q, page_token)
+    DriveSvc -> GDriveAPI : files_list(valid_access_token, folder_id, q)
+    GDriveAPI --> DriveSvc : drive_items
+    DriveSvc --> DriveRtr : DriveFileListResponse
+    DriveRtr --> BrowserUI : DriveFileListResponse
+    BrowserUI --> Researcher : render_files_and_breadcrumbs()
+end
+
+== UC-02 & UC-02b: Import, Extract Document, and Retry ==
+
+Researcher -> ConfirmUI : confirm_import(drive_file_id, metadata, force_reimport)
+ConfirmUI -> DocRtr : import_document(request_body)
+DocRtr -> DocSvc : check_duplicate(drive_file_id, researcher_id)
+DocSvc -> DocRepo : get_by_drive_id(drive_file_id, researcher_id)
+DocRepo -> DocEntity : select_by_drive_id()
+DocEntity --> DocRepo : existing_or_none
+DocRepo --> DocSvc : existing_or_none
+
+alt A3: Duplicate Found and force_reimport == false
+    DocSvc --> DocRtr : raise DuplicateDocumentConflict(existing_status)
+    DocRtr --> ConfirmUI : duplicate_conflict_409(existing_status)
+    ConfirmUI --> Researcher : show_reimport_confirmation()
+else Basic Course: Unique File or Override Confirmed
+    DocSvc -> DocSvc : enqueue_import(metadata, researcher_id)
+    DocSvc -> DocRepo : create_or_reset_importing(metadata)
+    DocRepo -> DocEntity : save(import_status="importing")
+    DocSvc -> Worker : enqueue_job(document_id, researcher_id)
+    DocSvc --> DocRtr : ImportDocumentResponse(document_id, "importing")
+    DocRtr --> ProgressUI : open_progress(document_id)
+
+    note over Worker, Extractor : Async ARQ Background Job
+    Worker -> TokenSvc : get_valid_access_token(researcher_id)
+    TokenSvc --> Worker : access_token
+    Worker -> DriveSvc : download_file(access_token, drive_file_id)
+    DriveSvc -> GDriveAPI : files_get_media(drive_file_id)
+    GDriveAPI --> DriveSvc : spooled_temp_file
+    DriveSvc --> Worker : spooled_temp_file
+
+    Worker -> DocRepo : update_status(document_id, "extracting")
+    DocRepo -> DocEntity : set_status("extracting")
+    Worker -> Extractor : extract_text(file_bytes, file_type)
+
+    alt Basic Course: Text Extracted Successfully
+        Extractor --> Worker : ExtractionResult(full_text, pages)
+        Worker -> DocRepo : save_extraction(document_id, full_text, pages)
+        DocRepo -> TextEntity : create(document_id, full_text, total_pages)
+        DocRepo -> PageEntity : bulk_create(extracted_text_id, pages)
+        DocRepo -> DocEntity : set_status("extracted")
+        Worker -> Worker : trigger_indexing(document_id)
+        ProgressUI -> DocRtr : get_document_status(document_id)
+        DocRtr -> DocSvc : get_status(document_id, researcher_id)
+        DocSvc --> DocRtr : DocumentStatusResponse("extracted")
+        DocRtr --> ProgressUI : status_extracted
+        ProgressUI --> Researcher : render_completed()
+    else A4 / A5 / A6: Download or Extraction Failure
+        Extractor --> Worker : raise ExtractionError(reason)
+        Worker -> DocRepo : update_status(document_id, "failed", reason)
+        DocRepo -> DocEntity : set_failed(reason)
+        ProgressUI -> DocRtr : get_document_status(document_id)
+        DocRtr --> ProgressUI : status_failed(reason)
+        ProgressUI --> Researcher : render_error_with_retry_button()
+
+        opt UC-02b: Researcher Clicks Retry
+            Researcher -> ProgressUI : click_retry(document_id)
+            ProgressUI -> DocRtr : retry_import(document_id)
+            DocRtr -> DocSvc : retry_import(document_id, researcher_id)
+            DocSvc -> DocRepo : update_status(document_id, "importing", None)
+            DocSvc -> Worker : enqueue_job(document_id, researcher_id)
+        end
+    end
+end
+@enduml

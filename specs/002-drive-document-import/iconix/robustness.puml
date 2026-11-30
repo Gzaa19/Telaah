@@ -1,0 +1,86 @@
+@startuml
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+note as UC02_TEXT
+  <b>UC-02a / UC-02 / UC-02b: Google Drive Connection & Document Import</b>
+  --
+  <b>Basic Course:</b>
+  1. Peneliti buka SCR-02 -> validasi/refresh OAuthCredential -> ambil daftar berkas PDF/DOCX dari Drive.
+  2. Peneliti pilih berkas & konfirmasi di SCR-03 -> cek duplikasi Document -> jadwalkan job (importing) -> SCR-04.
+  3. Worker unduh stream berkas -> ekstrak teks per halaman/seksi -> simpan ExtractedText & ExtractedPage ->
+     tandai Document = extracted -> <<include>> UC-03.
+
+  <b>Alternate Courses:</b>
+  - <b>A1 (Token Expired/Revoked):</b> Auto-refresh; bila dicabut, tampilkan prompt hubungkan ulang di SCR-02.
+  - <b>A3 (Duplikasi Drive ID):</b> Tampilkan konfirmasi Import Ulang / Batal di SCR-03.
+  - <b>A4/A5/A6 (Gagal Unduh / Scanned PDF / Berkas Hilang):</b> Tandai Document = failed & tampilkan Retry di SCR-04.
+  - <b>UC-02b (Retry - <<extend>>):</b> Peneliti klik Coba Lagi -> reset status ke importing & jadwalkan ulang unduhan.
+end note
+
+actor "Peneliti" as Researcher
+
+boundary "SCR-02: Drive File Browser" as B_Browser
+boundary "SCR-03: Konfirmasi Import Modal" as B_Confirm
+boundary "SCR-04: Progress Import &\nEkstraksi View" as B_Progress
+boundary "Google Drive API Gateway" as B_DriveGateway
+
+control "Validate & Refresh Drive Token" as C_RefreshToken
+control "Fetch & Search Drive Files" as C_ListFiles
+control "Check Duplicate by Drive ID" as C_CheckDup
+control "Enqueue Import & Retry Job" as C_Enqueue
+control "Download File Stream" as C_Download
+control "Extract PDF / DOCX Text" as C_Extract
+control "Save Extraction & Mark Extracted" as C_SaveResult
+control "Query Document Import Status" as C_GetStatus
+control "Handle Import or Extraction Failure" as C_Fail
+
+entity "OAuthCredential" as E_Cred
+entity "Document" as E_Doc
+entity "ExtractedText" as E_Text
+entity "ExtractedPage" as E_Page
+
+usecase "UC-03: Mengindeks Dokumen\n& Embedding Lokal" as UC03
+
+UC02_TEXT -[hidden]-> Researcher
+
+Researcher --> B_Browser : opens browser / searches folder
+B_Browser --> C_ListFiles : requests file list
+C_ListFiles --> C_RefreshToken : validates Drive token
+C_RefreshToken --> E_Cred : reads / updates encrypted token
+C_ListFiles --> B_DriveGateway : queries files.list (read-only)
+C_ListFiles --> B_Browser : returns filtered listing or A1 reconnect prompt
+B_Browser --> Researcher : displays files & breadcrumbs
+
+Researcher --> B_Confirm : confirms selected PDF/DOCX
+B_Confirm --> C_CheckDup : submits Drive file metadata
+C_CheckDup --> E_Doc : checks existing google_drive_id
+C_CheckDup --> B_Confirm : A3: duplicate warning + override prompt
+C_CheckDup --> C_Enqueue : unique or force re-import
+C_Enqueue --> E_Doc : sets status = importing
+C_Enqueue --> C_Download : dispatches background job
+C_Enqueue --> B_Progress : opens progress tracker
+
+B_Progress --> C_GetStatus : polls import status
+C_GetStatus --> E_Doc : reads current status
+C_GetStatus --> B_Progress : returns status & progress
+Researcher --> B_Progress : UC-02b: clicks Retry on failed doc
+B_Progress --> C_Enqueue : requests retry
+
+C_Download --> C_RefreshToken : ensures valid access token
+C_Download --> B_DriveGateway : streams files.get alt=media
+C_Download --> C_Fail : A4/A6: download error or file missing
+C_Download --> C_Extract : passes file bytes & type
+C_Extract --> C_Fail : A5: scanned/encrypted/corrupt file
+C_Extract --> C_SaveResult : delivers full text & pages
+C_SaveResult --> E_Text : persists ExtractedText
+C_SaveResult --> E_Page : persists ExtractedPage records
+C_SaveResult --> E_Doc : marks status = extracted
+C_SaveResult ..> UC03 : <<include>> (document_id)
+
+C_Fail --> E_Doc : marks status = failed & records reason
+C_Fail --> B_Progress : displays actionable error + Retry
+@enduml

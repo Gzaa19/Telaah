@@ -1,0 +1,54 @@
+@startuml
+' Robustness Diagram: [FEATURE NAME]
+' Phase: Analysis & Preliminary Design (Rosenberg & Stephens, Ch. 5)
+'
+' STRICT RULES:
+' 1. Monochrome black-and-white ONLY (`skinparam monochrome true`, `backgroundColor #FFFFFF`, NO hex fill colors).
+' 2. Model ONLY human actors (`actor`); external systems/APIs if needed are modeled as `boundary` gateways, NEVER `actor`.
+' 3. Obey Rosenberg's 4 BCE Rules (NEVER connect Boundary-to-Entity or Boundary-to-Boundary).
+' 4. Place Basic Course & Alternate Courses in a `note` on the left.
+
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+note as UC1_TEXT
+  <b>UC-[XX].1: [Use Case Title]</b>
+  --
+  <b>Basic Course:</b>
+  1. Peneliti mengirim [input] pada [SCR-01].
+     Sistem memvalidasi [input], memperbarui [DomainConceptB],
+     dan menampilkan [SCR-02].
+
+  <b>Alternate Courses:</b>
+  - <b>A1 (Input Tidak Valid):</b> Sistem menampilkan pesan
+    validasi pada [SCR-01].
+  - <b>A2 (Kondisi Galat):</b> Sistem menampilkan pesan
+    pemulihan pada [SCR-01].
+end note
+
+actor "Peneliti" as Peneliti
+boundary "[SCR-01: Screen 1 Name]" as B_Screen1
+boundary "[SCR-02: Screen 2 Name]" as B_Screen2
+
+control "Validate [Input]" as C_Validate
+control "[Perform Core Domain Action]" as C_Process
+control "Display Validation Error" as C_Error
+
+entity "[DomainConceptA]" as E_ConceptA
+entity "[DomainConceptB]" as E_ConceptB
+
+UC1_TEXT -[hidden]-> Peneliti
+
+Peneliti --> B_Screen1 : submits [input]
+B_Screen1 --> C_Validate : [input]
+C_Validate --> E_ConceptA : checks rules / state
+C_Validate --> C_Process : valid
+C_Validate --> C_Error : A1: invalid
+C_Error --> B_Screen1 : validation feedback
+C_Process --> E_ConceptB : creates / updates
+C_Process --> B_Screen2 : renders updated state
+B_Screen2 --> Peneliti : displays result
+@enduml

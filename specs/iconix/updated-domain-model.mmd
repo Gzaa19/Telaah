@@ -1,0 +1,205 @@
+%% Integrated System-Wide Updated Domain Model — Aplikasi Telaah
+%% Lifecycle: Cumulative across PDR-approved features; finalized at the end of the final feature iteration.
+%% Current Coverage: Integrated PDR-approved entities from UC-01, UC-02, UC-03, and UC-04
+%% (Pending final convergence of UC-05 PaperDraft/DraftSection & UC-06 ExportedManuscript upon their PDR gates).
+%%
+%% STRICT CANONICAL RULES (Rosenberg & Stephens, 2007, Ch. 5, Fig. 5-18 & 5-19):
+%% - Contains domain entities + newly discovered analysis entities + domain attributes.
+%% - NO operations/methods (operations live in ./class-diagram.mmd).
+
+classDiagram
+    class ResearcherAccount {
+        +UUID id
+        +String email
+        +String full_name
+        +String avatar_url
+        +Boolean is_active
+        +DateTime last_login_at
+        +DateTime created_at
+        +DateTime updated_at
+    }
+
+    class UserSession {
+        +UUID id
+        +UUID researcher_id
+        +String session_token
+        +DateTime expires_at
+        +Boolean is_active
+        +DateTime created_at
+    }
+
+    class OAuthCredential {
+        +UUID id
+        +UUID researcher_id
+        +String provider
+        +Text encrypted_access_token
+        +Text encrypted_refresh_token
+        +DateTime token_expires_at
+        +Boolean is_drive_granted
+        +DateTime created_at
+        +DateTime updated_at
+    }
+
+    class Document {
+        +UUID id
+        +UUID researcher_id
+        +String google_drive_id
+        +String file_name
+        +FileTypeEnum file_type
+        +Integer file_size_bytes
+        +DateTime drive_modified_at
+        +String drive_md5_checksum
+        +ImportStatusEnum import_status
+        +String failure_reason
+        +DateTime imported_at
+        +DateTime extracted_at
+        +DateTime created_at
+        +DateTime updated_at
+    }
+
+    class ExtractedText {
+        +UUID id
+        +UUID document_id
+        +Text full_text
+        +Integer total_pages
+        +DateTime extracted_at
+    }
+
+    class ExtractedPage {
+        +UUID id
+        +UUID extracted_text_id
+        +Integer page_number
+        +Text content
+    }
+
+    class DocumentIndexVersion {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +String status
+        +String model_name
+        +String model_version
+        +Integer embedding_dimension
+        +Integer chunk_size
+        +Integer chunk_overlap
+        +String preprocessing_version
+        +String source_checksum
+        +String index_fingerprint
+        +Boolean is_active
+        +Integer total_chunks
+        +String failure_reason
+        +DateTime started_at
+        +DateTime completed_at
+        +DateTime created_at
+    }
+
+    class DocumentChunk {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +UUID index_version_id
+        +Integer chunk_index
+        +Text chunk_text
+        +Vector_768 embedding
+        +Integer page_number
+        +String section_name
+        +JSONB source_metadata
+        +DateTime created_at
+    }
+
+    class IndexingJob {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +UUID index_version_id
+        +String status
+        +String current_stage
+        +String failure_reason
+        +Integer retry_count
+        +Integer max_retries
+        +DateTime heartbeat_at
+    }
+
+    class PaperTemplate {
+        +String template_id
+        +String docx_path
+        +String latex_path
+        +String sections_yaml_path
+    }
+
+    class OutlineDefinition {
+        +String template_id
+        +List inconsistency_warnings
+    }
+
+    class TemplateSectionRule {
+        +String section_key
+        +String title
+        +Integer order_index
+        +Boolean is_required
+        +String guidance_notes
+    }
+
+    class PaperOutline {
+        +UUID id
+        +UUID researcher_id
+        +UUID document_id
+        +String template_id
+        +Integer version_number
+        +OutlineLanguageEnum language_choice
+        +GenerationStatusEnum generation_status
+        +ApprovalStatusEnum approval_status
+        +String failure_reason
+        +DateTime created_at
+        +DateTime approved_at
+    }
+
+    class OutlineSection {
+        +UUID id
+        +UUID outline_id
+        +String section_key
+        +String title
+        +Integer order_index
+        +Boolean is_required
+        +SectionStatusEnum section_status
+    }
+
+    class SectionField {
+        +UUID id
+        +UUID section_id
+        +String field_key
+        +String field_label
+        +Text content
+        +Boolean is_needs_input
+        +Boolean is_edited
+        +Integer order_index
+    }
+
+    class SourceReference {
+        +UUID id
+        +UUID field_id
+        +UUID document_id
+        +UUID chunk_id
+        +Integer page_number
+        +Text excerpt_text
+    }
+
+    ResearcherAccount o-- UserSession : maintains
+    ResearcherAccount o-- OAuthCredential : owns
+    ResearcherAccount o-- Document : imports
+    ResearcherAccount o-- PaperOutline : authors
+
+    Document o-- ExtractedText : yields
+    ExtractedText o-- ExtractedPage : contains
+    Document o-- DocumentIndexVersion : tracked_by
+    DocumentIndexVersion o-- DocumentChunk : produces
+    IndexingJob --> DocumentIndexVersion : drives
+
+    PaperTemplate o-- OutlineDefinition : yields
+    OutlineDefinition o-- TemplateSectionRule : defines
+    PaperOutline --> Document : derived_from
+    PaperOutline --> PaperTemplate : adheres_to
+    PaperOutline o-- OutlineSection : contains
+    OutlineSection o-- SectionField : contains
+    SectionField o-- SourceReference : cites
+    SourceReference --> DocumentChunk : points_to

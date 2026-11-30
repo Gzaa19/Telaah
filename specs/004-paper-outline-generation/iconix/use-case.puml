@@ -1,0 +1,35 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 60
+
+actor "PENELITI" as Peneliti
+
+rectangle "SISTEM APLIKASI TELAAH" {
+  package "PENYUSUNAN KERANGKA ARTIKEL BERBASIS TEMPLAT (UC-04)" {
+    usecase "Menyusun Kerangka Artikel\nBerbasis Templat ICICoS" as GenerateOutline
+    usecase "Mendiagnosis Struktur\nTemplat" as DiagnoseTemplate
+    usecase "Meninjau dan Menyunting\nBagian Kerangka" as EditOutline
+    usecase "Meregenerasi Kerangka\natau Bagian" as RegenerateOutline
+    usecase "Melihat Riwayat Versi\nKerangka" as OutlineHistory
+    usecase "Menyetujui Kerangka\nArtikel" as ApproveOutline
+  }
+}
+
+' Asosiasi Peneliti
+Peneliti -- GenerateOutline
+Peneliti -- EditOutline
+
+' Relasi Extend (Base <.. Extension)
+GenerateOutline <.. DiagnoseTemplate : <<extend>>
+GenerateOutline <.. EditOutline : <<extend>>
+
+EditOutline <.. RegenerateOutline : <<extend>>
+EditOutline <.. OutlineHistory : <<extend>>
+EditOutline <.. ApproveOutline : <<extend>>
+@enduml

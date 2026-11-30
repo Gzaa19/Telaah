@@ -35,6 +35,17 @@ unset _paths_output
 # Ensure the feature directory exists
 mkdir -p "$FEATURE_DIR"
 
+# Scaffold ./iconix/ Preliminary & Detailed Design artifacts if iconix-preset templates exist
+ICONIX_TMPL_DIR="$REPO_ROOT/.specify/presets/iconix-preset/templates/iconix"
+if [[ -d "$ICONIX_TMPL_DIR" ]]; then
+    mkdir -p "$FEATURE_DIR/iconix"
+    for iconix_file in robustness.puml updated-domain-model.mmd sequence.puml class-diagram.mmd; do
+        if [[ -f "$ICONIX_TMPL_DIR/$iconix_file" && ! -f "$FEATURE_DIR/iconix/$iconix_file" ]]; then
+            cp "$ICONIX_TMPL_DIR/$iconix_file" "$FEATURE_DIR/iconix/$iconix_file"
+        fi
+    done
+fi
+
 # Copy plan template if plan doesn't already exist
 if [[ -f "$IMPL_PLAN" ]]; then
     if $JSON_MODE; then

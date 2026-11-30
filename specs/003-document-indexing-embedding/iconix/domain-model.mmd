@@ -1,0 +1,14 @@
+%% Initial Domain Model: 003-document-indexing-embedding
+%% Phase: Requirements Analysis (Rosenberg & Stephens, Ch. 2, Fig. 2-2)
+%% STRICT RULE: Problem-space noun classes + has-a / is-a ONLY (NO attributes, NO methods, NO multiplicities).
+
+classDiagram
+    class ResearcherAccount
+    class Document
+    class IndexingRecord
+    class DocumentChunk
+
+    ResearcherAccount o-- Document : has-a
+    Document o-- IndexingRecord : has-a
+    IndexingRecord o-- DocumentChunk : has-a
+    Document o-- DocumentChunk : has-a

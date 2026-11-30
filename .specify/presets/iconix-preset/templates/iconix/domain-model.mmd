@@ -1,0 +1,24 @@
+%% Initial Domain Model: [FEATURE NAME]
+%% Phase: Requirements Analysis (Rosenberg & Stephens, Ch. 2, pp. 26-45, Fig. 2-2)
+%%
+%% STRICT CANONICAL RULES:
+%% 1. Extract real-world problem-space nouns/noun-phrases from high-level functional requirements.
+%% 2. Class boxes MUST contain ONLY the singular noun class name:
+%%    - NO attributes (added later in updated-domain-model.mmd during Robustness Analysis)
+%%    - NO operations/methods (allocated later in class-diagram.mmd during Detailed Design)
+%%    - NO multiplicities (1, 0..*, etc. are finalized later in Detailed Design)
+%% 3. Use ONLY fundamental domain relationships:
+%%    - Aggregation (o--) for "has-a" containment
+%%    - Generalization (<|--) for "is-a" specialization
+%%    - Simple association (--) only where needed for core domain linkage
+%% 4. NO GUI screens, NO database tables, NO controllers/services, NO design patterns.
+
+classDiagram
+    class DomainConceptA
+    class DomainConceptB
+    class SpecializedConceptB1
+    class SpecializedConceptB2
+
+    DomainConceptA o-- DomainConceptB : has-a
+    DomainConceptB <|-- SpecializedConceptB1 : is-a
+    DomainConceptB <|-- SpecializedConceptB2 : is-a

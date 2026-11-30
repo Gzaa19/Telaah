@@ -1,0 +1,96 @@
+@startuml
+' Sequence Diagram: 001-google-oauth-login (UC-01.1 & UC-01.2)
+' Phase: Detailed Design (Rosenberg & Stephens, Ch. 8)
+' Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+autoactivate off
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+actor "Peneliti" as Peneliti
+boundary "SCR-01: LandingUI" as LandingUI
+boundary "SCR-02: GoogleConsent" as GoogleConsent
+boundary "AuthRouter" as Router
+control "GoogleOAuthService" as OAuthSvc
+control "TokenEncryptionService" as CryptoSvc
+control "ResearcherService" as ResSvc
+control "SessionService" as SessSvc
+entity "ResearcherAccount" as Researcher
+entity "OAuthCredential" as Credential
+entity "UserSession" as Session
+boundary "SCR-03: DashboardUI" as DashboardUI
+boundary "SCR-04: WarningUI" as WarningUI
+
+note left of Peneliti
+  <b>UC-01.1: Google OAuth Login & Drive Access</b>
+  1. Peneliti klik Login di SCR-01 -> AuthRouter & GoogleOAuthService bangun URL -> SCR-02.
+  2. Callback OAuth diverifikasi -> token dienkripsi Fernet -> simpan ResearcherAccount,
+     OAuthCredential, & UserSession 24h -> arahkan ke SCR-03 (atau SCR-04 bila Drive ditolak).
+  --
+  <b>UC-01.2: Terminate Session (Logout)</b>
+  3. Peneliti klik Logout di SCR-03 -> SessionService nonaktifkan UserSession -> SCR-01.
+end note
+
+== UC-01.1: Authenticate via Google OAuth & Authorize Drive Access ==
+
+Peneliti -> LandingUI : initiate_login()
+LandingUI -> Router : google_login()
+Router -> OAuthSvc : generate_auth_url()
+OAuthSvc --> Router : (auth_url, oauth_state)
+Router -> GoogleConsent : redirect_to_consent(auth_url, oauth_state)
+
+Peneliti -> GoogleConsent : submit_consent_decision()
+
+alt A1: Peneliti Membatalkan Consent
+    GoogleConsent -> Router : google_callback(error="access_denied", state)
+    Router -> LandingUI : redirect_with_cancel_notice()
+    LandingUI --> Peneliti : show_notice("Proses login dibatalkan")
+else Basic Course / A2: Profil Disetujui
+    GoogleConsent -> Router : google_callback(code, state)
+    Router -> OAuthSvc : exchange_code(code, state)
+    OAuthSvc -> OAuthSvc : fetch_user_profile(access_token)
+    OAuthSvc --> Router : (profile_dto, token_dto)
+
+    Router -> CryptoSvc : encrypt_token(token_dto.access_token)
+    CryptoSvc --> Router : enc_access_token
+    Router -> CryptoSvc : encrypt_token(token_dto.refresh_token)
+    CryptoSvc --> Router : enc_refresh_token
+
+    Router -> ResSvc : upsert_researcher(profile_dto)
+    ResSvc -> Researcher : update_or_create(email, full_name, avatar_url)
+    Researcher --> ResSvc : researcher_account
+    ResSvc --> Router : researcher_account
+
+    Router -> ResSvc : save_credentials(researcher_account.id, enc_access_token, enc_refresh_token, is_drive_granted)
+    ResSvc -> Credential : persist_encrypted_tokens()
+    Credential --> ResSvc : oauth_credential
+    ResSvc --> Router : oauth_credential
+
+    Router -> SessSvc : create_session(researcher_account.id)
+    SessSvc -> Session : create_24h_record(session_token, expires_at)
+    Session --> SessSvc : user_session
+    SessSvc --> Router : user_session
+
+    alt Basic Course: Drive Scope Granted
+        Router -> DashboardUI : redirect_with_session_cookie(user_session.session_token)
+        DashboardUI --> Peneliti : render_workspace()
+    else A2: Drive Scope Denied
+        Router -> WarningUI : redirect_with_drive_warning(user_session.session_token)
+        WarningUI --> Peneliti : render_warning_and_reconnect()
+    end
+end
+
+== UC-01.2: Terminate Session (Logout) ==
+
+Peneliti -> DashboardUI : request_logout()
+DashboardUI -> Router : logout(session_token)
+Router -> SessSvc : invalidate_session(session_token)
+SessSvc -> Session : deactivate()
+Session --> SessSvc : deactivated
+SessSvc --> Router : void
+Router -> LandingUI : clear_cookie_and_redirect()
+LandingUI --> Peneliti : render_landing_view()
+@enduml

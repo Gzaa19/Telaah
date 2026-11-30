@@ -1,0 +1,95 @@
+%% Updated Domain Model: 004-paper-outline-generation
+%% Phase: Analysis & Preliminary Design (Rosenberg & Stephens, Ch. 5, Fig. 5-18 & 5-19)
+%% Reviewed at: Preliminary Design Review (PDR) Gate in ../plan.md
+%% STRICT RULE: Domain classes + attributes discovered during Robustness Analysis; NO methods yet.
+
+classDiagram
+    class DocumentIndexVersion {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +String status
+        +Boolean is_active
+    }
+
+    class DocumentChunk {
+        +UUID id
+        +UUID index_version_id
+        +Integer chunk_index
+        +Text chunk_text
+        +Vector_768 embedding
+        +Integer page_number
+        +String section_name
+    }
+
+    class PaperTemplate {
+        +String template_id
+        +String docx_path
+        +String latex_path
+        +String sections_yaml_path
+    }
+
+    class OutlineDefinition {
+        +String template_id
+        +List inconsistency_warnings
+    }
+
+    class TemplateSectionRule {
+        +String section_key
+        +String title
+        +Integer order_index
+        +Boolean is_required
+        +String guidance_notes
+    }
+
+    class PaperOutline {
+        +UUID id
+        +UUID researcher_id
+        +UUID document_id
+        +String template_id
+        +Integer version_number
+        +OutlineLanguageEnum language_choice
+        +GenerationStatusEnum generation_status
+        +ApprovalStatusEnum approval_status
+        +String failure_reason
+        +DateTime created_at
+        +DateTime approved_at
+    }
+
+    class OutlineSection {
+        +UUID id
+        +UUID outline_id
+        +String section_key
+        +String title
+        +Integer order_index
+        +Boolean is_required
+        +SectionStatusEnum section_status
+    }
+
+    class SectionField {
+        +UUID id
+        +UUID section_id
+        +String field_key
+        +String field_label
+        +Text content
+        +Boolean is_needs_input
+        +Boolean is_edited
+        +Integer order_index
+    }
+
+    class SourceReference {
+        +UUID id
+        +UUID field_id
+        +UUID document_id
+        +UUID chunk_id
+        +Integer page_number
+        +Text excerpt_text
+    }
+
+    DocumentIndexVersion o-- DocumentChunk : contains
+    PaperTemplate o-- OutlineDefinition : yields
+    OutlineDefinition o-- TemplateSectionRule : defines
+    PaperOutline o-- OutlineSection : contains
+    OutlineSection o-- SectionField : contains
+    SectionField o-- SourceReference : cites
+    SourceReference --> DocumentChunk : points_to

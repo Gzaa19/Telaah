@@ -1,0 +1,114 @@
+%% Design-Level Class Diagram: 002-drive-document-import
+%% Phase: Detailed Design (Rosenberg & Stephens, Ch. 8 & Ch. 9)
+%% Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+classDiagram
+    class DriveRouter {
+        <<boundary>>
+        +list_drive_files(folder_id: str, q: str, page_token: str) DriveFileListResponse
+        +get_file_metadata(file_id: str) DriveFileMetadataResponse
+    }
+
+    class DocumentRouter {
+        <<boundary>>
+        +import_document(body: ImportDocumentRequest) ImportDocumentResponse
+        +get_document_status(document_id: UUID) DocumentStatusResponse
+        +retry_import(document_id: UUID) ImportDocumentResponse
+    }
+
+    class DriveTokenService {
+        <<control>>
+        -crypto: TokenEncryptionService
+        +get_valid_access_token(researcher_id: UUID) str
+        +refresh_token(oauth_cred: OAuthCredential) str
+    }
+
+    class DriveService {
+        <<control>>
+        -token_service: DriveTokenService
+        +list_files(access_token: str, folder_id: str, query: str, page_token: str) DriveFileListResponse
+        +download_file(access_token: str, file_id: str) SpooledTemporaryFile
+        +get_file_metadata(access_token: str, file_id: str) DriveFileMetadata
+    }
+
+    class DocumentService {
+        <<control>>
+        -repo: DocumentRepository
+        -queue: ArqRedis
+        +check_duplicate(drive_file_id: str, researcher_id: UUID) Document
+        +enqueue_import(drive_file_id: str, file_name: str, file_type: FileTypeEnum, file_size_bytes: int, md5: str, researcher_id: UUID) Document
+        +get_status(document_id: UUID, researcher_id: UUID) DocumentStatusResponse
+        +retry_import(document_id: UUID, researcher_id: UUID) Document
+    }
+
+    class DocumentRepository {
+        <<control>>
+        -db: Session
+        +get_by_drive_id(drive_file_id: str, researcher_id: UUID) Document
+        +get_by_id(document_id: UUID, researcher_id: UUID) Document
+        +create_or_reset_importing(document: Document) Document
+        +save_extraction(document_id: UUID, full_text: str, pages: List~PagePayload~) ExtractedText
+        +update_status(document_id: UUID, status: ImportStatusEnum, failure_reason: str) Document
+    }
+
+    class TextExtractor {
+        <<control>>
+        +extract_text(file_bytes: bytes, file_type: FileTypeEnum) ExtractionResult
+        -extract_pdf(file_bytes: bytes) ExtractionResult
+        -extract_docx(file_bytes: bytes) ExtractionResult
+        -is_scanned_pdf(file_bytes: bytes) bool
+    }
+
+    class ImportDocumentTask {
+        <<control>>
+        +import_document_task(ctx: dict, document_id: UUID, researcher_id: UUID) void
+        +trigger_indexing(ctx: dict, document_id: UUID) void
+    }
+
+    class Document {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +String google_drive_id
+        +String file_name
+        +FileTypeEnum file_type
+        +Integer file_size_bytes
+        +DateTime drive_modified_at
+        +String drive_md5_checksum
+        +ImportStatusEnum import_status
+        +String failure_reason
+        +DateTime created_at
+        +DateTime updated_at
+        +set_status(status: ImportStatusEnum) void
+        +set_failed(reason: str) void
+    }
+
+    class ExtractedText {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +Text full_text
+        +Integer total_pages
+        +DateTime extracted_at
+    }
+
+    class ExtractedPage {
+        <<entity>>
+        +UUID id
+        +UUID extracted_text_id
+        +Integer page_number
+        +Text content
+    }
+
+    DriveRouter ..> DriveTokenService : invokes
+    DriveRouter ..> DriveService : invokes
+    DocumentRouter ..> DocumentService : invokes
+    DocumentService --> "1" DocumentRepository : delegates
+    DocumentService ..> ImportDocumentTask : enqueues
+    ImportDocumentTask ..> DriveTokenService : uses
+    ImportDocumentTask ..> DriveService : downloads via
+    ImportDocumentTask ..> TextExtractor : extracts via
+    ImportDocumentTask ..> DocumentRepository : persists via
+    DocumentRepository --> "0..*" Document : manages
+    Document "1" o-- "0..1" ExtractedText : yields
+    ExtractedText "1" o-- "1..*" ExtractedPage : contains

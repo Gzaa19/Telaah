@@ -370,6 +370,17 @@ if [ "$DRY_RUN" != true ]; then
 
     mkdir -p "$FEATURE_DIR"
 
+    # Scaffold ./iconix/ Requirements Analysis artifacts if iconix-preset templates exist
+    ICONIX_TMPL_DIR="$REPO_ROOT/.specify/presets/iconix-preset/templates/iconix"
+    if [ -d "$ICONIX_TMPL_DIR" ]; then
+        mkdir -p "$FEATURE_DIR/iconix"
+        for iconix_file in gui-storyboard.md domain-model.mmd use-case.puml use-case-scenarios.md; do
+            if [ -f "$ICONIX_TMPL_DIR/$iconix_file" ] && [ ! -f "$FEATURE_DIR/iconix/$iconix_file" ]; then
+                cp "$ICONIX_TMPL_DIR/$iconix_file" "$FEATURE_DIR/iconix/$iconix_file"
+            fi
+        done
+    fi
+
     if [ "$NEEDS_SPEC" = true ]; then
         if [ "$SPEC_TEMPLATE_FOUND" = true ]; then
             printf '%s' "$SPEC_TEMPLATE_CONTENT" > "$SPEC_FILE"

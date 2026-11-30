@@ -2,9 +2,9 @@ schema_version: "1.0"
 
 preset:
   id: "iconix-preset"
-  name: "ICONIX Process (Doug Rosenberg Canonical)"
-  version: "1.0.0"
-  description: "Strict Doug Rosenberg ICONIX Process preset covering the entire lifecycle: GUI Storyboarding, Two-Column Use Cases, Domain Modeling, BCE Robustness Analysis, PDR Gate, Sequence Diagrams, Class Models, CDR Gate, and Git Version Control"
+  name: "ICONIX Process (Doug Rosenberg Canonical — Modular ./iconix/ Artifacts)"
+  version: "1.1.0"
+  description: "Canonical Doug Rosenberg & Matt Stephens (2007) ICONIX Process integrated with GitHub Spec Kit: standalone ./iconix/ diagram artifacts (.puml for Use Case, Robustness, Sequence; .mmd for Initial Domain, Updated Domain, Class Diagram) verified via Specification, PDR, and CDR Gates in clean spec.md and plan.md documents"
   author: "gzaaa19"
   license: "MIT"
 
@@ -16,23 +16,24 @@ provides:
     - type: "template"
       name: "spec-template"
       file: "templates/spec-template.md"
-      description: "ICONIX Requirements Phase template: GUI Storyboards, Canonical Two-Column Use Cases (Sunny & Rainy Days), Domain Modeling, and Git Strategy"
+      description: "SDD Feature Specification (FR, NFR, User Scenarios & Acceptance Criteria) + ICONIX Requirements Review Gate verifying ./iconix/{gui-storyboard.md,domain-model.mmd,use-case.puml,use-case-scenarios.md}"
 
     - type: "template"
       name: "plan-template"
       file: "templates/plan-template.md"
-      description: "ICONIX Analysis & Detailed Design Phase template: Domain Model, BCE Robustness Diagrams, PDR Checkpoint, Sequence Diagrams, Class Models, CDR Checkpoint, and Git Milestones"
+      description: "SDD Technical Implementation Plan integrating Preliminary Design verification (./iconix/{robustness.puml,updated-domain-model.mmd} -> PDR Gate), Detailed Design verification (./iconix/{sequence.puml,class-diagram.mmd} -> CDR Gate), and Finalisasi plan.md"
 
     - type: "template"
       name: "tasks-template"
       file: "templates/tasks-template.md"
-      description: "ICONIX Implementation & Testing Phase template: BCE-layered tasks (Tests -> Entity -> Controller -> Boundary), PDR/CDR verification, and atomic/major Git commits"
+      description: "Actionable sub-use-case implementation tasks (Tests -> Entity -> Control -> Boundary) grounded in CDR-approved ./iconix/ artifacts and plan.md"
 
 tags:
   - "iconix"
   - "rosenberg"
   - "uml"
+  - "plantuml"
+  - "mermaid"
   - "robustness-analysis"
   - "pdr"
   - "cdr"
-  - "git"

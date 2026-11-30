@@ -1,0 +1,102 @@
+@startuml
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+note as UC03_TEXT
+  <b>UC-03 / UC-03a / UC-03b / UC-03c: Pengindeksan Dokumen & Embedding Lokal</b>
+  --
+  <b>Basic Course:</b>
+  1. Setelah impor selesai (<<include>> dari UC-02), trigger pengindeksan memvalidasi akses & status extracted -> cek fingerprint.
+  2. Buat IndexingJob & DocumentIndexVersion (queued) -> jalankan pipeline latar belakang.
+  3. Bersihkan teks -> chunk + metadata halaman/seksi -> embed lokal ("passage: ", 768 dim) ->
+     simpan DocumentChunk secara transaksional -> tandai indexed.
+  4. Peneliti pantau status (SCR-05/06), uji similarity search ("query: "), retry (UC-03b), atau re-index (SCR-07).
+
+  <b>Alternate Courses:</b>
+  - <b>A1/A5 (Status Bukan Extracted / Akses Ditolak / Duplikat Fingerprint):</b> Tolak tanpa side effect.
+  - <b>A2/A3/A4 (Teks Kosong / Model Gagal / Dimensi Mismatch):</b> Tandai failed tanpa simpan parsial.
+  - <b>UC-03c (Re-index - <<extend>>):</b> Arsipkan DocumentIndexVersion lama (archived) & buat versi aktif baru.
+end note
+
+actor "Peneliti" as Peneliti
+
+boundary "Indexing Trigger API" as B_Event
+boundary "SCR-05: Library View" as B_Library
+boundary "SCR-06: Indexing Detail Modal" as B_Detail
+boundary "SCR-07: Re-index Confirm Modal" as B_Confirm
+
+control "Dispatch Completed Extraction\n(from UC-02)" as C_Upstream
+control "Validate Document Access & Status" as C1
+control "Check Duplicate Fingerprint" as C2
+control "Create Job & Spawn Pipeline" as C3
+control "Load & Clean Extracted Text" as C4
+control "Chunk Text & Preserve Metadata" as C5
+control "Generate Local Embeddings" as C6
+control "Validate Embedding Dimensions" as C7
+control "Store Chunks Transactional" as C8
+control "Finalize & Mark Indexed" as C9
+control "Handle Failure & Safe Error" as C10
+control "Archive Previous Index Version" as C11
+control "Execute Similarity Search" as C12
+control "Query Job Status & Summary" as C13
+
+entity "Document" as E_Doc
+entity "ExtractedText" as E_Text
+entity "DocumentIndexVersion" as E_Version
+entity "DocumentChunk" as E_Chunk
+entity "IndexingJob" as E_Job
+
+UC03_TEXT -[hidden]-> Peneliti
+
+C_Upstream --> B_Event : <<include>> triggers indexing (document_id)
+B_Event --> C1 : dispatches trigger
+C1 --> E_Doc : checks researcher_id & status == extracted
+C1 --> E_Text : verifies extracted text exists
+C1 --> C10 : A1: invalid status or unauthorized
+C1 --> C2 : valid extracted document
+
+C2 --> E_Version : checks index_fingerprint
+C2 --> C10 : A5: duplicate active fingerprint
+C2 --> C3 : unique fingerprint
+C3 --> E_Job : creates IndexingJob (queued)
+C3 --> E_Version : creates DocumentIndexVersion (queued)
+C3 --> C4 : spawns async pipeline
+
+C4 --> E_Text : reads raw text & pages
+C4 --> C10 : A2: empty extracted text
+C4 --> C5 : passes cleaned text
+C5 --> C6 : passes chunks + page/section metadata
+C6 --> C10 : A3: local model or batch error
+C6 --> C7 : passes 768-dim vectors
+C7 --> C10 : A4: dimension mismatch
+C7 --> C8 : valid vectors
+C8 --> E_Chunk : batch inserts DocumentChunk
+C8 --> C9 : commits chunk count
+C9 --> E_Version : marks status = indexed
+C9 --> E_Job : marks status = completed
+
+C10 --> E_Job : records safe failure reason
+C10 --> E_Version : marks status = failed
+
+Peneliti --> B_Library : monitors status / clicks Retry
+B_Library --> C13 : queries status summary
+C13 --> E_Job : reads stage & heartbeat
+C13 --> E_Version : reads version summary
+C13 --> B_Library : returns badge & summary
+B_Library --> C3 : UC-03b: retries failed/stale job
+
+Peneliti --> B_Detail : opens detail / submits test query
+B_Detail --> C13 : loads telemetry summary
+B_Detail --> C12 : submits similarity query
+C12 --> C6 : embeds query ("query: ")
+C12 --> E_Chunk : runs pgvector cosine search
+C12 --> B_Detail : returns ranked chunks + provenance
+
+Peneliti --> B_Confirm : confirms Re-index (UC-03c)
+B_Confirm --> C11 : requests archival & re-index
+C11 --> E_Version : marks old version archived
+C11 --> C3 : creates new active version & job
+@enduml

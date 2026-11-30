@@ -1,0 +1,24 @@
+%% Initial Domain Model: 004-paper-outline-generation
+%% Phase: Requirements Analysis (Rosenberg & Stephens, Ch. 2, Fig. 2-2)
+%% STRICT RULE: Problem-space noun classes + has-a / is-a / domain association ONLY (NO attributes, NO methods, NO multiplicities).
+
+classDiagram
+    class PaperWorkspace
+    class ResearchDocument
+    class PaperTemplate
+    class OutlineDefinition
+    class TemplateSectionRule
+    class PaperOutline
+    class OutlineSection
+    class SectionField
+    class SourceReference
+
+    PaperWorkspace o-- PaperOutline : has-a
+    PaperWorkspace o-- ResearchDocument : has-a
+    PaperTemplate o-- OutlineDefinition : has-a
+    OutlineDefinition o-- TemplateSectionRule : has-a
+    PaperOutline o-- OutlineSection : has-a
+    OutlineSection o-- SectionField : has-a
+    SectionField o-- SourceReference : has-a
+    PaperOutline -- PaperTemplate : adheres_to
+    PaperOutline -- ResearchDocument : derived_from

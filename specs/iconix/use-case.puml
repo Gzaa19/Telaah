@@ -1,0 +1,84 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 60
+
+actor "PENELITI" as Peneliti
+
+rectangle "SISTEM APLIKASI TELAAH" {
+  package "AUTENTIKASI DAN SESI PENGGUNA" {
+    usecase "Login dengan Google OAuth\n& Otorisasi Drive" as LoginOAuth
+    usecase "Logout" as Logout
+    usecase "Memulihkan Izin Akses\nGoogle Drive" as RecoverDriveConsent
+  }
+
+  package "MANAJEMEN DAN IMPOR DOKUMEN DRIVE" {
+    usecase "Menelusuri dan Mencari\nDokumen Google Drive" as BrowseDrive
+    usecase "Mengimpor dan Mengekstrak\nDokumen Penelitian" as ImportDoc
+    usecase "Mengulang Impor\nDokumen Gagal" as RetryImport
+  }
+
+  package "PENGINDEKSAN DAN BASIS PENGETAHUAN" {
+    usecase "Mengindeks Dokumen &\nEmbedding Lokal" as IndexDoc
+    usecase "Memantau Status &\nDetail Indeks" as MonitorIndex
+    usecase "Menguji Pencarian\nKemiripan Dokumen" as TestSimilarity
+    usecase "Mengulang Pengindeksan\nGagal" as RetryIndex
+    usecase "Mengindeks Ulang\nDokumen (Arsip Versi)" as ReindexDoc
+  }
+
+  package "PENYUSUNAN KERANGKA ARTIKEL (OUTLINE)" {
+    usecase "Menyusun Kerangka Artikel\nBerbasis Templat ICICoS" as GenerateOutline
+    usecase "Mendiagnosis Struktur\nTemplat" as DiagnoseTemplate
+    usecase "Meninjau dan Menyunting\nBagian Kerangka" as EditOutline
+    usecase "Meregenerasi Kerangka\natau Bagian" as RegenerateOutline
+    usecase "Melihat Riwayat Versi\nKerangka" as OutlineHistory
+    usecase "Menyetujui Kerangka\nArtikel" as ApproveOutline
+  }
+
+  package "PENYUSUNAN DAN FINALISASI DRAF ARTIKEL" {
+    usecase "Menyusun Draf Artikel\nper Bagian" as GenerateDraft
+    usecase "Meninjau Rujukan dan\nMenyunting Draf" as EditDraft
+    usecase "Meregenerasi Bagian\nDraf Artikel" as RegenerateDraft
+    usecase "Memfinalisasi dan Mengekspor\nNaskah ICICoS" as ExportManuscript
+  }
+}
+
+' Asosiasi Peneliti
+Peneliti -- LoginOAuth
+Peneliti -- Logout
+Peneliti -- BrowseDrive
+Peneliti -- ImportDoc
+Peneliti -- MonitorIndex
+Peneliti -- GenerateOutline
+Peneliti -- GenerateDraft
+
+' Relasi Include (Base ..> Included)
+ImportDoc ..> IndexDoc : <<include>>
+RetryIndex ..> IndexDoc : <<include>>
+ReindexDoc ..> IndexDoc : <<include>>
+
+' Relasi Extend (Base <.. Extension)
+LoginOAuth <.. RecoverDriveConsent : <<extend>>
+
+BrowseDrive <.. ImportDoc : <<extend>>
+ImportDoc <.. RetryImport : <<extend>>
+
+MonitorIndex <.. TestSimilarity : <<extend>>
+MonitorIndex <.. RetryIndex : <<extend>>
+MonitorIndex <.. ReindexDoc : <<extend>>
+
+GenerateOutline <.. DiagnoseTemplate : <<extend>>
+GenerateOutline <.. EditOutline : <<extend>>
+EditOutline <.. RegenerateOutline : <<extend>>
+EditOutline <.. OutlineHistory : <<extend>>
+EditOutline <.. ApproveOutline : <<extend>>
+
+GenerateDraft <.. EditDraft : <<extend>>
+EditDraft <.. RegenerateDraft : <<extend>>
+EditDraft <.. ExportManuscript : <<extend>>
+@enduml

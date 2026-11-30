@@ -1,0 +1,130 @@
+%% Design-Level Class Diagram: 004-paper-outline-generation
+%% Phase: Detailed Design (Rosenberg & Stephens, Ch. 8 & Ch. 9)
+%% Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+classDiagram
+    class OutlineRouter {
+        <<boundary>>
+        +generate_outline(req: GenerateOutlineRequest) AcceptedResponse
+        +get_outline_status(outline_id: UUID) OutlineStatusResponse
+        +get_outline_detail(outline_id: UUID) OutlineDetailResponse
+        +update_section_field(outline_id: UUID, field_id: UUID, req: UpdateFieldRequest) SectionFieldResponse
+        +regenerate_outline(outline_id: UUID, req: RegenerateOutlineRequest) AcceptedResponse
+        +regenerate_section(outline_id: UUID, section_id: UUID) AcceptedResponse
+        +approve_outline(outline_id: UUID) ApproveResponse
+        +get_outline_versions(document_id: UUID) VersionListResponse
+    }
+
+    class OutlineService {
+        <<control>>
+        -repository: OutlineRepository
+        -template_parser: TemplateParser
+        -retriever: ChunkRetriever
+        -synthesizer: LLMSynthesizer
+        +generate_outline(researcher_id: UUID, doc_id: UUID, template_id: str, language: OutlineLanguageEnum) UUID
+        +validate_generate_request(researcher_id: UUID, doc_id: UUID) void
+        +assert_no_active_generation(doc_id: UUID) void
+        +validate_outline_structure(draft: List~SectionResult~, definition: OutlineDefinition) bool
+        +get_section_detail(outline_id: UUID, section_id: UUID, researcher_id: UUID) SectionDetailDTO
+        +update_field_content(outline_id: UUID, field_id: UUID, content: str, researcher_id: UUID) SectionFieldResponse
+        +check_needs_input(outline_id: UUID) NeedsInputReport
+        +approve_outline(outline_id: UUID, researcher_id: UUID) void
+        +fork_outline_version(outline_id: UUID, reset_all: bool) UUID
+        +fork_on_edit_attempt(outline_id: UUID, researcher_id: UUID) UUID
+    }
+
+    class TemplateParser {
+        <<control>>
+        -template_base_path: Path
+        +parse_template(template_id: str) OutlineDefinition
+        -_parse_docx(path: Path) List~RawSection~
+        -_parse_yaml(path: Path) List~SectionConfig~
+        -_parse_latex_export_config(path: Path) LatexExportConfig
+    }
+
+    class ChunkRetriever {
+        <<control>>
+        -db: Session
+        +retrieve_for_field(field_key: str, section_type: str, index_version_id: UUID, top_k: int) List~ChunkContext~
+    }
+
+    class LLMSynthesizer {
+        <<control>>
+        -llm_client: GenerativeModel
+        +synthesize_field(field_rule: FieldConfig, chunks: List~ChunkContext~, language: OutlineLanguageEnum) FieldResult
+        +synthesize_section(section_rule: TemplateSectionRule, chunk_map: dict, language: OutlineLanguageEnum) SectionResult
+    }
+
+    class OutlineRepository {
+        <<control>>
+        -db: Session
+        +create_outline(data: OutlineCreateDTO) PaperOutline
+        +create_outline_with_sections(outline_id: UUID, sections: List, fields: List, refs: List) void
+        +get_outline_by_id(outline_id: UUID, researcher_id: UUID) PaperOutline
+        +update_outline_status(outline_id: UUID, status: GenerationStatusEnum) void
+        +update_field_content(field_id: UUID, content: str) SectionField
+        +clone_edited_sections(source_id: UUID, target_id: UUID) void
+        +approve_outline(outline_id: UUID) void
+        +list_outline_versions(document_id: UUID, researcher_id: UUID) List~PaperOutline~
+    }
+
+    class PaperOutline {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +UUID document_id
+        +String template_id
+        +Integer version_number
+        +OutlineLanguageEnum language_choice
+        +GenerationStatusEnum generation_status
+        +ApprovalStatusEnum approval_status
+        +String failure_reason
+        +DateTime created_at
+        +DateTime approved_at
+        +set_approved(approval_status: ApprovalStatusEnum, approved_at: DateTime) void
+    }
+
+    class OutlineSection {
+        <<entity>>
+        +UUID id
+        +UUID outline_id
+        +String section_key
+        +String title
+        +Integer order_index
+        +Boolean is_required
+        +SectionStatusEnum section_status
+        +set_status(status: SectionStatusEnum) void
+    }
+
+    class SectionField {
+        <<entity>>
+        +UUID id
+        +UUID section_id
+        +String field_key
+        +String field_label
+        +Text content
+        +Boolean is_needs_input
+        +Boolean is_edited
+        +Integer order_index
+        +set_edited(content: str, is_edited: bool) void
+    }
+
+    class SourceReference {
+        <<entity>>
+        +UUID id
+        +UUID field_id
+        +UUID document_id
+        +UUID chunk_id
+        +Integer page_number
+        +Text excerpt_text
+    }
+
+    OutlineRouter ..> OutlineService : invokes
+    OutlineService --> "1" OutlineRepository : delegates
+    OutlineService --> "1" TemplateParser : parses via
+    OutlineService --> "1" ChunkRetriever : retrieves via
+    OutlineService --> "1" LLMSynthesizer : synthesizes via
+    OutlineRepository --> "0..*" PaperOutline : manages
+    PaperOutline "1" o-- "1..*" OutlineSection : contains
+    OutlineSection "1" o-- "1..*" SectionField : contains
+    SectionField "1" o-- "0..*" SourceReference : cites

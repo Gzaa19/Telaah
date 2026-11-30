@@ -1,0 +1,94 @@
+%% Design-Level Class Diagram: 001-google-oauth-login
+%% Phase: Detailed Design (Rosenberg & Stephens, Ch. 8 & Ch. 9)
+%% Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+classDiagram
+    class AuthRouter {
+        <<boundary>>
+        +google_login() RedirectResponse
+        +google_callback(code: String, state: String, error: String) RedirectResponse
+        +get_current_user(session_token: String) ResearcherProfileResponse
+        +logout(session_token: String) MessageResponse
+    }
+
+    class GoogleOAuthService {
+        <<control>>
+        -client_id: String
+        -client_secret: String
+        -redirect_uri: String
+        +generate_auth_url() Tuple~String, String~
+        +exchange_code(code: String, state: String) Tuple~GoogleProfileDTO, OAuthTokenDTO~
+        +fetch_user_profile(access_token: String) GoogleProfileDTO
+        +check_drive_scope_granted(granted_scopes: List~String~) bool
+    }
+
+    class TokenEncryptionService {
+        <<control>>
+        -fernet_key: bytes
+        +encrypt_token(plain_token: String) String
+        +decrypt_token(cipher_text: String) String
+    }
+
+    class ResearcherService {
+        <<control>>
+        -db_session: Session
+        +upsert_researcher(profile: GoogleProfileDTO) ResearcherAccount
+        +save_credentials(researcher_id: UUID, enc_access: String, enc_refresh: String, is_drive_granted: bool) OAuthCredential
+    }
+
+    class SessionService {
+        <<control>>
+        -db_session: Session
+        +create_session(researcher_id: UUID) UserSession
+        +validate_session(session_token: String) UserSession
+        +invalidate_session(session_token: String) void
+    }
+
+    class ResearcherAccount {
+        <<entity>>
+        +UUID id
+        +String email
+        +String full_name
+        +String avatar_url
+        +Boolean is_active
+        +DateTime last_login_at
+        +DateTime created_at
+        +DateTime updated_at
+        +update_or_create(email: String, full_name: String, avatar_url: String) ResearcherAccount
+    }
+
+    class OAuthCredential {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +String provider
+        +Text encrypted_access_token
+        +Text encrypted_refresh_token
+        +DateTime token_expires_at
+        +Boolean is_drive_granted
+        +DateTime created_at
+        +DateTime updated_at
+        +persist_encrypted_tokens() OAuthCredential
+    }
+
+    class UserSession {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +String session_token
+        +DateTime expires_at
+        +Boolean is_active
+        +DateTime created_at
+        +create_24h_record(session_token: String, expires_at: DateTime) UserSession
+        +deactivate() void
+    }
+
+    AuthRouter ..> GoogleOAuthService : invokes
+    AuthRouter ..> TokenEncryptionService : invokes
+    AuthRouter ..> ResearcherService : invokes
+    AuthRouter ..> SessionService : invokes
+    ResearcherService --> "1" ResearcherAccount : manages
+    ResearcherService --> "1" OAuthCredential : persists
+    SessionService --> "0..*" UserSession : manages
+    ResearcherAccount "1" o-- "0..*" UserSession : maintains
+    ResearcherAccount "1" o-- "0..1" OAuthCredential : owns

@@ -1,0 +1,56 @@
+%% Updated Domain Model: 002-drive-document-import
+%% Phase: Analysis & Preliminary Design (Rosenberg & Stephens, Ch. 5, Fig. 5-18 & 5-19)
+%% Reviewed at: Preliminary Design Review (PDR) Gate in ../plan.md
+%% STRICT RULE: Domain classes + attributes discovered during Robustness Analysis; NO methods yet.
+
+classDiagram
+    class ResearcherAccount {
+        +UUID id
+        +String full_name
+        +String email
+    }
+
+    class OAuthCredential {
+        +UUID id
+        +UUID researcher_id
+        +Text encrypted_access_token
+        +Text encrypted_refresh_token
+        +DateTime token_expires_at
+    }
+
+    class Document {
+        +UUID id
+        +UUID researcher_id
+        +String google_drive_id
+        +String file_name
+        +FileTypeEnum file_type
+        +Integer file_size_bytes
+        +DateTime drive_modified_at
+        +String drive_md5_checksum
+        +ImportStatusEnum import_status
+        +String failure_reason
+        +DateTime imported_at
+        +DateTime extracted_at
+        +DateTime created_at
+        +DateTime updated_at
+    }
+
+    class ExtractedText {
+        +UUID id
+        +UUID document_id
+        +Text full_text
+        +Integer total_pages
+        +DateTime extracted_at
+    }
+
+    class ExtractedPage {
+        +UUID id
+        +UUID extracted_text_id
+        +Integer page_number
+        +Text content
+    }
+
+    ResearcherAccount o-- OAuthCredential : holds
+    ResearcherAccount o-- Document : imports
+    Document o-- ExtractedText : yields
+    ExtractedText o-- ExtractedPage : contains

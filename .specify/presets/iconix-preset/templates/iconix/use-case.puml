@@ -1,0 +1,33 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 60
+
+' STRICT RULES:
+' 1. Model ONLY human actors (NO external system/API actors).
+' 2. Group related use cases inside `package` blocks within the system `rectangle`.
+' 3. Use undirected solid lines (`--`) for Actor-to-UseCase associations.
+' 4. Use ONLY standard UML `<<include>>` (Base ..> Included) and `<<extend>>` (Base <.. Extension).
+
+actor "PENELITI" as Peneliti
+
+rectangle "SISTEM APLIKASI TELAAH" {
+  package "[NAMA KELOMPOK FITUR]" {
+    usecase "[Use Case Utama]" as UC_Base
+    usecase "[Use Case Bagian Wajib]" as UC_Included
+    usecase "[Use Case Perluasan / Opsional]" as UC_Ext
+  }
+}
+
+' Asosiasi Peneliti
+Peneliti -- UC_Base
+
+' Relasi Include (Base ..> Included) & Extend (Base <.. Extension)
+UC_Base ..> UC_Included : <<include>>
+UC_Base <.. UC_Ext : <<extend>>
+@enduml

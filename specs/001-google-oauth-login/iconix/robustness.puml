@@ -1,0 +1,72 @@
+@startuml
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+note as UC01_TEXT
+  <b>UC-01.1: Login dengan Google OAuth & Otorisasi Drive</b>
+  --
+  <b>Basic Course:</b>
+  1. Peneliti klik "Login with Google" di SCR-01 -> sistem bangun Auth URL -> arahkan ke SCR-02.
+  2. Peneliti setujui izin profil & Drive -> sistem verifikasi state, tukar code, enkripsi OAuthCredential,
+     upsert ResearcherAccount, terbitkan UserSession 24h -> tampilkan SCR-03.
+
+  <b>Alternate Courses:</b>
+  - <b>A1 (Consent Dibatalkan):</b> Sistem kembalikan ke SCR-01 dengan pemberitahuan batal.
+  - <b>A2 (Izin Drive Ditolak - <<extend>>):</b> Sesi dibuat dengan status Drive nonaktif -> tampilkan SCR-04.
+  - <b>A3 (Token Kedaluwarsa / Dicabut - <<extend>>):</b> Auto-refresh gagal -> tandai terputus & tampilkan SCR-04.
+  --
+  <b>UC-01.2: Logout</b>
+  1. Peneliti klik "Logout" di SCR-03 -> nonaktifkan UserSession & bersihkan kuki -> kembali ke SCR-01.
+end note
+
+actor "Peneliti" as Peneliti
+boundary "SCR-01: Landing /\nLogin View" as B_Landing
+boundary "SCR-02: Google OAuth\nConsent Screen" as B_Consent
+boundary "SCR-03: Main Workspace\nDashboard" as B_Dashboard
+boundary "SCR-04: Drive Access\nWarning Modal" as B_Warning
+
+control "Generate Google Auth URL" as C_BuildAuthUrl
+control "Handle Cancelled Consent" as C_Cancel
+control "Verify State & Exchange Code" as C_ExchangeTokens
+control "Encrypt OAuth Tokens" as C_EncryptTokens
+control "Upsert Researcher & Credentials" as C_UpsertProfile
+control "Create 24h User Session" as C_IssueSession
+control "Evaluate Granted Drive Scope" as C_EvaluateDriveScope
+control "Invalidate User Session" as C_InvalidateSession
+
+entity "ResearcherAccount" as E_Researcher
+entity "OAuthCredential" as E_OAuthCred
+entity "UserSession" as E_Session
+
+UC01_TEXT -[hidden]-> Peneliti
+
+Peneliti --> B_Landing : clicks Login with Google
+B_Landing --> C_BuildAuthUrl : requests authorization URL
+C_BuildAuthUrl --> B_Consent : redirects with state & scopes
+
+Peneliti --> B_Consent : approves or cancels consent
+B_Consent --> C_Cancel : A1: consent cancelled
+C_Cancel --> B_Landing : displays cancel notice
+
+B_Consent --> C_ExchangeTokens : delivers code & state
+C_ExchangeTokens --> C_EncryptTokens : passes raw access & refresh tokens
+C_EncryptTokens --> C_UpsertProfile : passes encrypted token payload
+C_UpsertProfile --> E_Researcher : creates or updates profile
+C_UpsertProfile --> E_OAuthCred : saves encrypted credentials
+C_UpsertProfile --> C_IssueSession : requests local session
+C_IssueSession --> E_Session : persists 24h session
+C_IssueSession --> C_EvaluateDriveScope : checks drive.readonly grant
+
+C_EvaluateDriveScope --> B_Dashboard : Sunny Day: Drive scope granted
+C_EvaluateDriveScope --> B_Warning : A2/A3: Drive scope denied or revoked
+B_Dashboard --> Peneliti : renders workspace & profile
+B_Warning --> Peneliti : renders warning & reconnect option
+
+Peneliti --> B_Dashboard : clicks Logout
+B_Dashboard --> C_InvalidateSession : requests session termination
+C_InvalidateSession --> E_Session : deactivates session
+C_InvalidateSession --> B_Landing : clears cookie & redirects
+@enduml

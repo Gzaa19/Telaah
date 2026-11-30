@@ -1,0 +1,365 @@
+%% Integrated System-Wide Class Diagram (Static Structure) — Aplikasi Telaah
+%% Lifecycle: Cumulative across CDR-approved features; finalized at the end of the final feature iteration
+%%            (serves as the single integrated Class Diagram for Bab IV Subbab 4.4.2).
+%% Current Coverage: Integrated CDR-approved classes across Auth (UC-01), Drive & Documents (UC-02),
+%%                   Indexing & Local Embedding (UC-03), and Paper Outline Generation (UC-04).
+
+classDiagram
+    %% ==================== BOUNDARY LAYER ====================
+    class AuthRouter {
+        <<boundary>>
+        +google_login() RedirectResponse
+        +google_callback(code: str, state: str, error: str) RedirectResponse
+        +get_current_user(session_token: str) ResearcherProfileResponse
+        +logout(session_token: str) MessageResponse
+    }
+
+    class DriveRouter {
+        <<boundary>>
+        +list_drive_files(folder_id: str, q: str, page_token: str) DriveFileListResponse
+        +get_file_metadata(file_id: str) DriveFileMetadataResponse
+    }
+
+    class DocumentRouter {
+        <<boundary>>
+        +import_document(body: ImportDocumentRequest) ImportDocumentResponse
+        +get_document_status(document_id: UUID) DocumentStatusResponse
+        +retry_import(document_id: UUID) ImportDocumentResponse
+    }
+
+    class IndexingRouter {
+        <<boundary>>
+        +trigger_indexing(doc_id: UUID) JobResponseDTO
+        +get_job_status(job_id: UUID) JobStatusDTO
+        +get_index_status(doc_id: UUID) IndexStatusDTO
+        +request_reindex(doc_id: UUID) ReindexResponseDTO
+        +get_index_summary(doc_id: UUID) IndexSummaryDTO
+        +similarity_search_verify(query: str, doc_id: UUID, top_k: int) SearchResultDTO
+    }
+
+    class OutlineRouter {
+        <<boundary>>
+        +generate_outline(req: GenerateOutlineRequest) AcceptedResponse
+        +get_outline_status(outline_id: UUID) OutlineStatusResponse
+        +get_outline_detail(outline_id: UUID) OutlineDetailResponse
+        +update_section_field(outline_id: UUID, field_id: UUID, req: UpdateFieldRequest) SectionFieldResponse
+        +regenerate_outline(outline_id: UUID, req: RegenerateOutlineRequest) AcceptedResponse
+        +regenerate_section(outline_id: UUID, section_id: UUID) AcceptedResponse
+        +approve_outline(outline_id: UUID) ApproveResponse
+        +get_outline_versions(document_id: UUID) VersionListResponse
+    }
+
+    %% ==================== CONTROL LAYER ====================
+    class GoogleOAuthService {
+        <<control>>
+        +generate_auth_url() Tuple~str, str~
+        +exchange_code(code: str, state: str) Tuple~GoogleProfileDTO, OAuthTokenDTO~
+        +check_drive_scope_granted(granted_scopes: List~str~) bool
+    }
+
+    class TokenEncryptionService {
+        <<control>>
+        +encrypt_token(plain_token: str) str
+        +decrypt_token(cipher_text: str) str
+    }
+
+    class ResearcherService {
+        <<control>>
+        +upsert_researcher(profile: GoogleProfileDTO) ResearcherAccount
+        +save_credentials(researcher_id: UUID, enc_access: str, enc_refresh: str, is_drive_granted: bool) OAuthCredential
+    }
+
+    class SessionService {
+        <<control>>
+        +create_session(researcher_id: UUID) UserSession
+        +validate_session(session_token: str) UserSession
+        +invalidate_session(session_token: str) void
+    }
+
+    class DriveTokenService {
+        <<control>>
+        +get_valid_access_token(researcher_id: UUID) str
+        +refresh_token(oauth_cred: OAuthCredential) str
+    }
+
+    class DriveService {
+        <<control>>
+        +list_files(access_token: str, folder_id: str, query: str, page_token: str) DriveFileListResponse
+        +download_file(access_token: str, file_id: str) SpooledTemporaryFile
+    }
+
+    class DocumentService {
+        <<control>>
+        +check_duplicate(drive_file_id: str, researcher_id: UUID) Document
+        +enqueue_import(drive_file_id: str, file_name: str, file_type: FileTypeEnum, file_size_bytes: int, md5: str, researcher_id: UUID) Document
+        +get_status(document_id: UUID, researcher_id: UUID) DocumentStatusResponse
+        +retry_import(document_id: UUID, researcher_id: UUID) Document
+    }
+
+    class TextExtractor {
+        <<control>>
+        +extract_text(file_bytes: bytes, file_type: FileTypeEnum) ExtractionResult
+    }
+
+    class DocumentRepository {
+        <<control>>
+        +get_by_drive_id(drive_file_id: str, researcher_id: UUID) Document
+        +save_extraction(document_id: UUID, full_text: str, pages: List~PagePayload~) ExtractedText
+        +update_status(document_id: UUID, status: ImportStatusEnum, failure_reason: str) Document
+    }
+
+    class DocumentIndexingService {
+        <<control>>
+        +validate_document_access(doc_id: UUID, researcher_id: UUID) Document
+        +check_duplicate_fingerprint(doc_id: UUID, fingerprint: str) bool
+        +create_and_enqueue_job(doc_id: UUID, researcher_id: UUID) IndexingJob
+        +request_reindex(doc_id: UUID, researcher_id: UUID) IndexingJob
+        +similarity_search(query: str, doc_id: UUID, researcher_id: UUID, top_k: int) List~SearchResult~
+    }
+
+    class TextCleaningService {
+        <<control>>
+        +clean(raw_text: str) str
+    }
+
+    class ChunkingService {
+        <<control>>
+        +chunk_with_metadata(text: str, pages: List~ExtractedPage~) List~ChunkWithMeta~
+    }
+
+    class LocalEmbeddingProvider {
+        <<control>>
+        +embed_batch(texts: List~str~, batch_size: int) List~Vector~
+        +validate_dimensions(vectors: List~Vector~, expected: int) void
+    }
+
+    class IndexingRepository {
+        <<control>>
+        +save_chunks_transactional(chunks: List~ChunkWithMeta~, vectors: List~Vector~, index_version_id: UUID) void
+        +archive_index_version(version_id: UUID) void
+    }
+
+    class ChunkMetadataRepository {
+        <<control>>
+        +similarity_search(query_vector: Vector, researcher_id: UUID, doc_id: UUID, top_k: int) List~SearchResult~
+    }
+
+    class OutlineService {
+        <<control>>
+        +generate_outline(researcher_id: UUID, doc_id: UUID, template_id: str, language: OutlineLanguageEnum) UUID
+        +validate_outline_structure(draft: List~SectionResult~, definition: OutlineDefinition) bool
+        +update_field_content(outline_id: UUID, field_id: UUID, content: str, researcher_id: UUID) SectionFieldResponse
+        +fork_outline_version(outline_id: UUID, reset_all: bool) UUID
+        +approve_outline(outline_id: UUID, researcher_id: UUID) void
+        +fork_on_edit_attempt(outline_id: UUID, researcher_id: UUID) UUID
+    }
+
+    class TemplateParser {
+        <<control>>
+        +parse_template(template_id: str) OutlineDefinition
+    }
+
+    class ChunkRetriever {
+        <<control>>
+        +retrieve_for_field(field_key: str, section_type: str, index_version_id: UUID, top_k: int) List~ChunkContext~
+    }
+
+    class LLMSynthesizer {
+        <<control>>
+        +synthesize_field(field_rule: FieldConfig, chunks: List~ChunkContext~, language: OutlineLanguageEnum) FieldResult
+    }
+
+    class OutlineRepository {
+        <<control>>
+        +create_outline_with_sections(outline_id: UUID, sections: List, fields: List, refs: List) void
+        +clone_edited_sections(source_id: UUID, target_id: UUID) void
+        +approve_outline(outline_id: UUID) void
+    }
+
+    %% ==================== ENTITY LAYER ====================
+    class ResearcherAccount {
+        <<entity>>
+        +UUID id
+        +String email
+        +String full_name
+        +Boolean is_active
+        +update_or_create(email: str, full_name: str, avatar_url: str) ResearcherAccount
+    }
+
+    class UserSession {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +String session_token
+        +DateTime expires_at
+        +Boolean is_active
+        +deactivate() void
+    }
+
+    class OAuthCredential {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +Text encrypted_access_token
+        +Text encrypted_refresh_token
+        +Boolean is_drive_granted
+    }
+
+    class Document {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +String google_drive_id
+        +String file_name
+        +FileTypeEnum file_type
+        +ImportStatusEnum import_status
+        +set_status(status: ImportStatusEnum) void
+    }
+
+    class ExtractedText {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +Text full_text
+        +Integer total_pages
+    }
+
+    class ExtractedPage {
+        <<entity>>
+        +UUID id
+        +UUID extracted_text_id
+        +Integer page_number
+        +Text content
+    }
+
+    class DocumentIndexVersion {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +String status
+        +String index_fingerprint
+        +Boolean is_active
+        +Integer total_chunks
+        +mark_indexed(total_chunks: int) void
+        +set_archived(is_active: bool, status: str) void
+    }
+
+    class DocumentChunk {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +UUID index_version_id
+        +Integer chunk_index
+        +Text chunk_text
+        +Vector_768 embedding
+        +Integer page_number
+        +String section_name
+    }
+
+    class IndexingJob {
+        <<entity>>
+        +UUID id
+        +UUID document_id
+        +UUID index_version_id
+        +String status
+        +String current_stage
+        +mark_completed() void
+    }
+
+    class PaperOutline {
+        <<entity>>
+        +UUID id
+        +UUID researcher_id
+        +UUID document_id
+        +String template_id
+        +Integer version_number
+        +OutlineLanguageEnum language_choice
+        +GenerationStatusEnum generation_status
+        +ApprovalStatusEnum approval_status
+        +set_approved(approval_status: ApprovalStatusEnum, approved_at: DateTime) void
+    }
+
+    class OutlineSection {
+        <<entity>>
+        +UUID id
+        +UUID outline_id
+        +String section_key
+        +String title
+        +Integer order_index
+        +SectionStatusEnum section_status
+    }
+
+    class SectionField {
+        <<entity>>
+        +UUID id
+        +UUID section_id
+        +String field_key
+        +Text content
+        +Boolean is_needs_input
+        +Boolean is_edited
+        +set_edited(content: str, is_edited: bool) void
+    }
+
+    class SourceReference {
+        <<entity>>
+        +UUID id
+        +UUID field_id
+        +UUID document_id
+        +UUID chunk_id
+        +Integer page_number
+        +Text excerpt_text
+    }
+
+    %% ==================== CROSS-MODULE RELATIONSHIPS ====================
+    AuthRouter ..> GoogleOAuthService
+    AuthRouter ..> TokenEncryptionService
+    AuthRouter ..> ResearcherService
+    AuthRouter ..> SessionService
+
+    DriveRouter ..> DriveTokenService
+    DriveRouter ..> DriveService
+    DriveTokenService ..> TokenEncryptionService
+    DriveTokenService --> "1" OAuthCredential : refreshes
+
+    DocumentRouter ..> DocumentService
+    DocumentService --> "1" DocumentRepository
+    DocumentService ..> TextExtractor
+
+    IndexingRouter ..> DocumentIndexingService
+    DocumentIndexingService --> "1" IndexingRepository
+    DocumentIndexingService --> "1" ChunkMetadataRepository
+    DocumentIndexingService --> "1" TextCleaningService
+    DocumentIndexingService --> "1" ChunkingService
+    DocumentIndexingService --> "1" LocalEmbeddingProvider
+
+    OutlineRouter ..> OutlineService
+    OutlineService --> "1" OutlineRepository
+    OutlineService --> "1" TemplateParser
+    OutlineService --> "1" ChunkRetriever
+    OutlineService --> "1" LLMSynthesizer
+    ChunkRetriever ..> LocalEmbeddingProvider : embeds query
+    ChunkRetriever --> "0..*" DocumentChunk : searches
+
+    ResearcherService --> "0..*" ResearcherAccount
+    ResearcherService --> "0..*" OAuthCredential
+    SessionService --> "0..*" UserSession
+    DocumentRepository --> "0..*" Document
+    IndexingRepository --> "0..*" DocumentIndexVersion
+    IndexingRepository --> "0..*" IndexingJob
+    ChunkMetadataRepository --> "0..*" DocumentChunk
+    OutlineRepository --> "0..*" PaperOutline
+
+    ResearcherAccount "1" o-- "0..*" UserSession : maintains
+    ResearcherAccount "1" o-- "0..1" OAuthCredential : owns
+    ResearcherAccount "1" o-- "0..*" Document : imports
+    ResearcherAccount "1" o-- "0..*" PaperOutline : authors
+    Document "1" o-- "0..1" ExtractedText : yields
+    ExtractedText "1" o-- "1..*" ExtractedPage : contains
+    Document "1" o-- "0..*" DocumentIndexVersion : versions
+    DocumentIndexVersion "1" o-- "0..*" DocumentChunk : produces
+    IndexingJob "1" --> "1" DocumentIndexVersion : drives
+    PaperOutline "1" --> "1" Document : derived_from
+    PaperOutline "1" o-- "1..*" OutlineSection : contains
+    OutlineSection "1" o-- "1..*" SectionField : contains
+    SectionField "1" o-- "0..*" SourceReference : cites
+    SourceReference "0..*" --> "1" DocumentChunk : points_to

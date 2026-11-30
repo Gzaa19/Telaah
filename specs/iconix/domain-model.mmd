@@ -1,0 +1,66 @@
+%% Integrated System-Wide Initial Domain Model — Aplikasi Telaah
+%% Phase: Project-Level Requirements Baseline (Rosenberg & Stephens, 2007, Ch. 2, Fig. 2-2)
+%%
+%% STRICT CANONICAL RULES:
+%% 1. Covers the entire problem space of Telaah from Researcher authentication through ICICoS Manuscript export.
+%% 2. Class boxes contain ONLY singular domain noun names:
+%%    - NO attributes
+%%    - NO operations/methods
+%%    - NO multiplicities
+%% 3. Uses ONLY fundamental conceptual relationships:
+%%    - Aggregation (o--) for "has-a" containment
+%%    - Generalization (<|--) for "is-a" specialization
+%%    - Domain association (--) for core cross-concept reference
+%% 4. Serves as the single domain vocabulary anchor for all feature specs (001..006).
+
+classDiagram
+    class ResearcherAccount
+    class UserSession
+    class OAuthCredential
+    class PaperWorkspace
+    class Document
+    class ExtractedText
+    class ExtractedPage
+    class IndexingRecord
+    class DocumentChunk
+    class PaperTemplate
+    class OutlineDefinition
+    class TemplateSectionRule
+    class PaperOutline
+    class OutlineSection
+    class SectionField
+    class PaperDraft
+    class DraftSection
+    class SourceReference
+    class ExportedManuscript
+
+    ResearcherAccount o-- UserSession : has-a
+    ResearcherAccount o-- OAuthCredential : has-a
+    ResearcherAccount o-- Document : has-a
+    ResearcherAccount o-- PaperWorkspace : has-a
+
+    Document o-- ExtractedText : has-a
+    ExtractedText o-- ExtractedPage : has-a
+    Document o-- IndexingRecord : has-a
+    IndexingRecord o-- DocumentChunk : has-a
+
+    PaperTemplate o-- OutlineDefinition : has-a
+    OutlineDefinition o-- TemplateSectionRule : has-a
+
+    PaperWorkspace o-- PaperOutline : has-a
+    PaperWorkspace o-- PaperDraft : has-a
+    PaperWorkspace o-- ExportedManuscript : has-a
+    PaperWorkspace -- Document : uses_source
+    PaperWorkspace -- PaperTemplate : follows_format
+
+    PaperOutline o-- OutlineSection : has-a
+    OutlineSection o-- SectionField : has-a
+    SectionField o-- SourceReference : has-a
+
+    PaperDraft -- PaperOutline : built_from
+    PaperDraft o-- DraftSection : has-a
+    DraftSection o-- SourceReference : has-a
+    SourceReference -- DocumentChunk : cites_chunk
+
+    ExportedManuscript -- PaperDraft : formatted_from
+    ExportedManuscript -- PaperTemplate : conforms_to

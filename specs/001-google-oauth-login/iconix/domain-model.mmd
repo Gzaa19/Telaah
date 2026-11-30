@@ -1,0 +1,11 @@
+%% Initial Domain Model: 001-google-oauth-login
+%% Phase: Requirements Analysis (Rosenberg & Stephens, Ch. 2, Fig. 2-2)
+%% STRICT RULE: Problem-space noun classes + has-a / is-a ONLY (NO attributes, NO methods, NO multiplicities).
+
+classDiagram
+    class ResearcherAccount
+    class UserSession
+    class OAuthCredential
+
+    ResearcherAccount o-- UserSession : has-a
+    ResearcherAccount o-- OAuthCredential : has-a

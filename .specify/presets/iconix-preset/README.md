@@ -1,75 +1,48 @@
-# ICONIX Process Preset for GitHub Spec Kit (Doug Rosenberg Canonical)
+# ICONIX Process Preset for GitHub Spec Kit (Modular `./iconix/` Architecture)
 
-This preset integrates the full, canonical **ICONIX Process** formulated by **Doug Rosenberg & Matt Stephens** (*Use Case Driven Object Modeling with UML*) into the **GitHub Spec Kit** (`specify-cli`) workflow.
+This preset integrates the canonical **ICONIX Process** formulated by **Doug Rosenberg & Matt Stephens (2007)** (*Use Case Driven Object Modeling with UML: Theory and Practice*) into **GitHub Spec Kit** while keeping `spec.md`, `plan.md`, and `tasks.md` concise and faithful to their native SDD purpose.
 
 ---
 
-## 🏛️ The Four Phases of ICONIX in Spec Kit
+## Feature Directory Structure
 
-```mermaid
-flowchart TD
-    subgraph Phase 1: Requirements ["Phase 1: Requirements Definition (/speckit-specify)"]
-        A1["GUI Storyboards & Wireframes"] --> A2["Canonical Two-Column Use Cases"]
-        A2 --> A3["Initial Domain Model (Noun Extraction)"]
-    end
+All UML/ICONIX diagrams and active-voice use case texts live in a dedicated `./iconix/` subfolder inside each feature directory (`specs/[###-feature-name]/iconix/`), while `spec.md` and `plan.md` reference and verify them at formal review gates:
 
-    subgraph Phase 2: Analysis ["Phase 2: Analysis & Preliminary Design (/speckit-plan)"]
-        B1["Domain Model Evolution"] --> B2["BCE Robustness Analysis"]
-        B2 --> B3["Preliminary Design Review (PDR Gate)"]
-    end
-
-    subgraph Phase 3: Detailed Design ["Phase 3: Detailed Design (/speckit-plan)"]
-        C1["Sequence Diagrams (Behavior Allocation)"] --> C2["Static Class Model (Method Signatures)"]
-        C2 --> C3["Critical Design Review (CDR Gate)"]
-    end
-
-    subgraph Phase 4: Implementation ["Phase 4: Implementation & Testing (/speckit-tasks & /speckit-implement)"]
-        D1["TDD Tests (Unit & Integration)"] --> D2["Entity Layer (Models & Migrations)"]
-        D2 --> D3["Controller Layer (Service Business Logic)"]
-        D3 --> D4["Boundary Layer (Routers & GUI)"]
-        D4 --> D5["BCE Audit & Git Major Commits"]
-    end
-
-    A3 --> B1
-    B3 --> C1
-    C3 --> D1
+```text
+specs/
+├── iconix/                            # INTEGRATED SYSTEM-WIDE ICONIX MODELS
+│   ├── use-case-catalog.md            # [Upfront Baseline] Full system use case identification (UC-01..UC-06)
+│   ├── use-case.puml                  # [Upfront Baseline] System-wide Use Case Diagram (PlantUML)
+│   ├── gui-storyboard.md              # [Upfront Baseline] Project-wide GUI Storyboard (Figma screens)
+│   ├── domain-model.mmd               # [Upfront Baseline] System Initial Domain Model (Mermaid: NO attributes/methods)
+│   ├── updated-domain-model.mmd       # [Converged at End] Integrated Updated Domain Model (+ attributes, NO methods)
+│   └── class-diagram.mmd              # [Converged at End] Integrated System Class Diagram (attributes + methods + multiplicities)
+└── [###-feature-name]/                # PER-FEATURE SDD + ICONIX SLICE
+    ├── iconix/
+    │   ├── gui-storyboard.md          # Feature screen inventory (SCR-xx) & navigation flow
+    │   ├── domain-model.mmd           # Feature Initial Domain Model slice (NO attributes/methods)
+    │   ├── use-case.puml              # Feature Use Case Diagram (PlantUML)
+    │   ├── use-case-scenarios.md      # Active-voice Basic & Alternate Courses (disintermangled from FRs)
+    │   ├── robustness.puml            # Robustness Diagram (PlantUML: native BCE icons + left scenario note)
+    │   ├── updated-domain-model.mmd   # Feature Updated Domain Model (+ attributes; NO methods)
+    │   ├── sequence.puml              # Sequence Diagram (PlantUML: native BCE lifelines + left note + OO method allocation)
+    │   └── class-diagram.mmd          # Feature Class Diagram (typed attributes + allocated methods + multiplicities)
+    ├── spec.md                        # Overview, Scenarios & Acceptance Criteria, FR & NFR, Scope + Specification Gate
+    ├── plan.md                        # Tech Context, Preliminary Design -> PDR Gate, Detailed Design -> CDR Gate, Finalisasi plan.md
+    └── tasks.md                       # Ordered implementation tasks (Tests -> Entity -> Control -> Boundary -> Verification)
 ```
 
----
-
-## ⚖️ Doug Rosenberg's 4 Rules of Robustness Analysis
-
-1. **Actors can only talk to Boundary objects.**
-2. **Boundary objects can only talk to Controllers and Actors.**
-3. **Entity objects can only talk to Controllers.**
-4. **Controller objects can talk to Boundaries, Entities, and other Controllers (NEVER to Actors directly).**
-
-> **The Golden Rule**: *A Boundary object may NEVER connect directly to an Entity object.* (Router/GUI → Service → Repository/Model).
+Scaffold templates for every `./iconix/` file are stored in `.specify/presets/iconix-preset/templates/iconix/`.
 
 ---
 
-## 🚦 Two Formal Review Checkpoints
+## Integrated Workflow & Quality Gates
 
-1. **PDR (Preliminary Design Review)**:
-   * Occurs after Robustness Analysis in `plan.md`.
-   * Verifies: Does every sunny-day and rainy-day course have controller logic? Are all discovered entities added back to the Domain Model?
-2. **CDR (Critical Design Review)**:
-   * Occurs after Sequence Diagrams and Class Models in `plan.md`.
-   * Verifies: Has every message on sequence diagrams been allocated to concrete class methods with types? Are test plans established?
-
----
-
-## 🚀 Installation & Usage
-
-In your project root:
-```bash
-specify preset add --dev ../speckit-iconix-preset
-```
-
-Verify installation:
-```bash
-specify preset list
-specify preset resolve spec-template
-specify preset resolve plan-template
-specify preset resolve tasks-template
-```
+1. **Requirements Analysis** $\rightarrow$ Generate `./iconix/gui-storyboard.md`, `./iconix/domain-model.mmd` (no attributes/methods), `./iconix/use-case.puml`, and `./iconix/use-case-scenarios.md`.
+2. **Specification (`spec.md`)** $\rightarrow$ Define declarative `FR` & `NFR` statements, user scenarios, and verifiable acceptance criteria; verify `./iconix/` requirements artifacts at the **Specification Gate**.
+3. **Analysis & Preliminary Design** $\rightarrow$ After `spec.md` approval, generate `./iconix/robustness.puml` and `./iconix/updated-domain-model.mmd` (adds discovered classes + attributes, still no methods).
+4. **Preliminary Design Review (PDR)** $\rightarrow$ Audit and record **PDR Gate** in `plan.md` Section 3 before Detailed Design.
+5. **Detailed Design** $\rightarrow$ Generate `./iconix/sequence.puml` and `./iconix/class-diagram.mmd` (adds allocated operations/signatures + multiplicities).
+6. **Critical Design Review (CDR)** $\rightarrow$ Audit and record **CDR Gate** in `plan.md` Section 5 before finalizing implementation details.
+7. **Implementation Planning (`Finalisasi plan.md`)** $\rightarrow$ Complete concrete module mapping, persistence/contracts references, verification plan, and Git milestones in `plan.md` Section 6.
+8. **Task Decomposition (`tasks.md`) $\rightarrow$ AI-Assisted Implementation $\rightarrow$ Testing & Verification**.

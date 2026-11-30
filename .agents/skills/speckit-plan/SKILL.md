@@ -59,12 +59,12 @@ You **MUST** consider the user input before proceeding (if not empty).
 2. **Load context**: Read FEATURE_SPEC and `.specify/memory/constitution.md`. Load IMPL_PLAN template (already copied).
 
 3. **Execute plan workflow**: Follow the structure in IMPL_PLAN template to:
+   - Verify `FEATURE_SPEC` Specification Gate is approved before starting Preliminary Design
    - Fill Technical Context (mark unknowns as "NEEDS CLARIFICATION")
-   - Fill Constitution Check section from constitution
-   - Evaluate gates (ERROR if violations unjustified)
-   - Phase 0: Generate research.md (resolve all NEEDS CLARIFICATION)
-   - Phase 1: Generate data-model.md, contracts/, quickstart.md
-   - Re-evaluate Constitution Check post-design
+   - Phase 0: Generate `research.md` (resolve all NEEDS CLARIFICATION)
+   - Analysis & Preliminary Design: Generate `FEATURE_DIR/iconix/robustness.puml` (PlantUML native BCE + left scenario note) and `FEATURE_DIR/iconix/updated-domain-model.mmd` (Mermaid `classDiagram` with discovered classes + attributes, NO methods), then evaluate and record the **Preliminary Design Review (PDR) Gate** in `plan.md`
+   - Detailed Design (after PDR passes): Generate `FEATURE_DIR/iconix/sequence.puml` (PlantUML native BCE lifelines + left note + OO method allocation) and `FEATURE_DIR/iconix/class-diagram.mmd` (Mermaid `classDiagram` with typed attributes + allocated methods + multiplicities), then evaluate and record the **Critical Design Review (CDR) Gate** in `plan.md`
+   - Implementation Planning (`Finalisasi plan.md`): Generate `data-model.md`, `contracts/`, `quickstart.md`, finalize concrete module mapping, verification plan, and Git milestones in `plan.md`, and sync newly PDR/CDR-approved entities and classes into the integrated system-wide `specs/iconix/{updated-domain-model.mmd,class-diagram.mmd}` (finalized across all modules at the final feature iteration)
 
 ## Mandatory Post-Execution Hooks
 

@@ -1,185 +1,115 @@
-# Feature Specification: Google OAuth Login & Drive Access Authorization – ICONIX Process
+# Feature Specification: Google OAuth Login & Drive Access Authorization
 
+**Main Use Case ID**: `UC-01`
 **Feature Branch**: `001-google-oauth-login`
 **Created**: 2026-09-16
-**Status**: Draft
+**Status**: Approved
 **Input**: User description: "Login via Google OAuth pada aplikasi Paper Generator"
-**Methodology Reference**: Doug Rosenberg & Matt Stephens, *Use Case Driven Object Modeling with UML*
+**ICONIX Feature Artifacts**: `./iconix/` | **System ICONIX Baseline**: [`../iconix/`](../iconix/README.md)
+**Methodology Reference**: Doug Rosenberg & Matt Stephens (2007), *Use Case Driven Object Modeling with UML: Theory and Practice*
 
 ---
 
-## 1. Overview & System Context
+## 1. Overview & Problem Context
 
-Paper Generator adalah aplikasi web yang membantu peneliti (dosen, mahasiswa, praktisi riset) menyusun draft paper konferensi/jurnal (seperti template `iciCos`) berbasis dokumen referensi dari Google Drive.
+Telaah adalah aplikasi web berbantuan AI yang membantu peneliti (dosen, mahasiswa, dan praktisi riset) menyusun draf artikel ilmiah sesuai templat konferensi (seperti IEEE `iciCos`) berdasarkan dokumen penelitian yang tersimpan di Google Drive.
 
-Fitur "Login via Google OAuth" menyediakan mekanisme autentikasi tunggal yang aman dan seamless. Selain memverifikasi identitas peneliti tanpa membutuhkan username/password lokal, proses ini sekaligus meminta persetujuan (*consent*) scope minimal untuk mengakses dan membaca dokumen referensi yang tersimpan di Google Drive milik peneliti.
-
----
-
-## 2. GUI Storyboards & Screen Navigation
-
-### Screen Inventory
-| Screen / View ID | Screen Name | Key UI Elements | Next Screen / Action Trigger |
-|---|---|---|---|
-| `SCR-01` | Landing / Login View | Tombol "Login with Google", Ringkasan Manfaat Aplikasi, Penjelasan Akses Scope Google Drive | Klik "Login with Google" -> `SCR-02` |
-| `SCR-02` | Google OAuth Consent Screen | Pemilihan Akun Google, Daftar Izin Scope (Profil Dasar + Baca Google Drive), Tombol Allow/Cancel | Persetujuan Berhasil -> `SCR-03`<br>Penolakan/Batal -> `SCR-04` |
-| `SCR-03` | Main Workspace Dashboard | Header Profil Peneliti (Nama, Email, Avatar), Badge Status Koneksi Google Drive, Tombol "Logout", Navigasi Referensi Drive | Klik "Logout" -> `SCR-01`<br>Akses Terputus/Revoked -> `SCR-04` |
-| `SCR-04` | Drive Access Warning & Consent Recovery Modal | Pesan Edukatif "Akses Google Drive Ditolak/Terputus", Tombol "Hubungkan Ulang Google Drive", Tombol "Lanjutkan Tanpa Drive" | Klik "Hubungkan Ulang" -> `SCR-02`<br>Klik "Lanjutkan Tanpa Drive" -> `SCR-03` (Modus Terbatas) |
-
-### Storyboard Navigation Flow
-```mermaid
-flowchart TD
-    SCR01["SCR-01: Landing / Login View"] -->|"Klik 'Login with Google'"| SCR02["SCR-02: Google OAuth Consent (External)"]
-    SCR02 -->|"Izin Diberikan (Profil + Drive)"| SCR03["SCR-03: Main Workspace Dashboard"]
-    SCR02 -->|"Izin Dibatalkan / Drive Ditolak"| SCR04["SCR-04: Drive Access Warning Modal"]
-    SCR04 -->|"Klik 'Hubungkan Ulang Google Drive'"| SCR02
-    SCR04 -->|"Klik 'Lanjutkan Tanpa Drive'"| SCR03
-    SCR03 -->|"Klik 'Logout'"| SCR01
-    SCR03 -->|"Sesi/Token Expired & Revoked"| SCR04
-```
+Fitur **UC-01: Google OAuth Login & Drive Access Authorization** menyediakan mekanisme autentikasi tunggal tanpa kata sandi lokal menggunakan Google OAuth 2.0, sekaligus meminta persetujuan (*consent*) akses baca minimal (`drive.readonly`) terhadap Google Drive peneliti sebagai fondasi pengambilan dokumen pada fitur berikutnya.
 
 ---
 
-## 3. Use Case Model (Doug Rosenberg Canonical)
+## 2. User Scenarios & Verifiable Acceptance Criteria
 
-### 3.1 Use Case Diagram (Actors & System Boundary)
+Detail layar dan alur navigasi tersedia pada [`./iconix/gui-storyboard.md`](./iconix/gui-storyboard.md), sedangkan diagram serta narasi kalimat aktif *Basic Course* dan *Alternate Courses* didokumentasikan pada [`./iconix/use-case.puml`](./iconix/use-case.puml) dan [`./iconix/use-case-scenarios.md`](./iconix/use-case-scenarios.md).
 
-```mermaid
-flowchart LR
-    subgraph Actors ["Actors"]
-        USER["Actor: Peneliti"]
-        GOOGLE["External System: Google OAuth Server"]
-    end
-
-    subgraph SystemBoundary ["System Boundary: Paper Generator"]
-        UC01(["UC-01: Authenticate via Google OAuth & Drive Access"])
-        UC02(["UC-02: Terminate Session (Logout)"])
-    end
-
-    USER -->|"Inisiasi Login"| UC01
-    USER -->|"Inisiasi Logout"| UC02
-    UC01 <-->|"OAuth 2.0 Flow & Token Exchange"| GOOGLE
-```
-
----
-
-### 3.2 Detailed Use Case Specifications
-
-### UC-01: Authenticate via Google OAuth & Authorize Drive Access
-
-- **Primary Actor**: Peneliti (User)
-- **Goal in Context**: Berhasil masuk ke dalam aplikasi menggunakan akun Google dan memberikan otoritas akses baca ke berkas Google Drive untuk keperluan analisis RAG.
-- **Preconditions**: Peneliti membuka halaman aplikasi `SCR-01` dan belum memiliki sesi login aktif.
-- **Postconditions (Success Guarantees)**: Sesi Peneliti lokal dibuat dan aktif, data profil dasar disimpan, serta kredensial akses token/refresh token tersimpan secara terenkripsi.
-- **Trigger**: Peneliti menekan tombol "Login with Google" pada `SCR-01`.
-
-#### Basic Course of Events (Sunny Day Flow)
-| Step | Actor Action | System Response |
-|:---:|---|---|
-| 1 | Peneliti menekan tombol "Login with Google" pada `SCR-01`. | Sistem mengarahkan Peneliti ke Google OAuth Consent Screen (`SCR-02`) dengan meminta scope profil dasar dan izin baca Google Drive. |
-| 2 | Peneliti memilih akun Google dan menyetujui permintaan izin akses. | Google mengembalikan otorisasi OAuth (authorization code/token) kembali ke callback Sistem. |
-| 3 | - | Sistem memverifikasi otorisasi, membuat entitas Peneliti jika baru atau memperbarui jika lama, mengamankan token otorisasi secara terenkripsi, dan menerbitkan sesi lokal aktif. |
-| 4 | - | Sistem mengarahkan Peneliti ke Main Workspace Dashboard (`SCR-03`) yang menampilkan profil Peneliti dan status Google Drive terhubung. |
-
-#### Alternate & Exception Courses (Rainy Day Flows)
-- **Alt-1: Peneliti Membatalkan Consent Google**
-  - **At step 2**: Peneliti menutup dialog Google atau menekan tombol Cancel:
-  - Sistem menangkap pembatalan, mengarahkan kembali ke `SCR-01` dengan pesan pemberitahuan "Proses login dibatalkan".
-- **Alt-2: Peneliti Menolak Izin Akses Google Drive (Hanya Memberikan Izin Profil)**
-  - **At step 2**: Peneliti menyetujui login profil tetapi menghapus centang pada izin Google Drive:
-  - Sistem membuat sesi Peneliti namun mencatat status *Drive Access = False*, lalu menampilkan Modal Peringatan `SCR-04` bahwa fitur pembuatan paper dari referensi Drive tidak dapat digunakan hingga izin diberikan.
-- **Alt-3: Refresh Token Kedaluwarsa / Sesi Terputus**
-  - **At step 4 (atau penggunaan berikutnya)**: Ketika Sistem mencoba memanggil Google Drive API dan menerima respons token kedaluwarsa/tidak valid:
-  - Sistem mencoba melakukan pembaruan token (*automatic refresh token flow*). Jika refresh token telah dicabut/hangus, Sistem mengubah status koneksi Drive menjadi terputus dan menampilkan dialog re-consent di `SCR-04`.
-- **Alt-4: Peneliti Mencabut Izin Aplikasi dari Google Account Settings**
-  - **At any step di SCR-03**: Peneliti telah mencabut izin aplikasi Paper Generator secara eksternal melalui pengaturan akun Google:
-  - Pada permintaan API berikutnya, Sistem mendeteksi kegagalan otorisasi, menurunkan status sesi Drive, dan menampilkan `SCR-04` meminta otorisasi ulang.
-- **Alt-5: Login dengan Akun Google Berbeda**
-  - **At step 1-2**: Peneliti login menggunakan alamat email Google baru yang belum pernah terdaftar:
-  - Sistem mendaftarkan akun Peneliti baru secara otomatis berbasis alamat email unik Google dan mengasosiasikan kredensial sesi bersangkutan.
-
----
-
-### UC-02: Terminate Session (Logout)
+### Sub-Use Case 1 — `UC-01.1`: Authenticate via Google OAuth and Authorize Drive Access (Priority: P1)
 
 - **Primary Actor**: Peneliti
-- **Goal in Context**: Mengakhiri sesi aktif aplikasi dan memastikan akses lokal terputus.
-- **Preconditions**: Peneliti berada dalam keadaan login di `SCR-03`.
-- **Postconditions**: Sesi lokal Peneliti dihapus, token akses lokal dibersihkan, dan tampilan kembali ke `SCR-01`.
-- **Trigger**: Peneliti memilih tombol "Logout" pada header profil di `SCR-03`.
+- **Scenario Summary**: Peneliti masuk ke aplikasi menggunakan akun Google, memberikan otorisasi akses baca Google Drive, memperoleh sesi lokal aktif 24 jam dengan token OAuth tersimpan terenkripsi, dan diarahkan ke dashboard workspace.
 
-#### Basic Course of Events (Sunny Day Flow)
-| Step | Actor Action | System Response |
-|:---:|---|---|
-| 1 | Peneliti menekan tombol "Logout" pada `SCR-03`. | Sistem mengonfirmasi permintaan logout, menghapus sesi aktif Peneliti, dan membersihkan token tersimpan dari sesi aktif. |
-| 2 | - | Sistem mengarahkan tampilan kembali ke halaman Landing / Login View (`SCR-01`). |
+**Acceptance Scenarios**:
 
----
+1. **Given** peneliti belum memiliki sesi aktif di `SCR-01`, **When** peneliti menekan "Login with Google" dan menyetujui izin profil beserta `drive.readonly` di `SCR-02`, **Then** sistem mengenkripsi token OAuth, menyimpan profil peneliti, menerbitkan sesi aktif 24 jam, dan menampilkan `SCR-03` dengan status Google Drive terhubung.
+2. **Given** peneliti berada di `SCR-02` (*Alternate Course A1*), **When** peneliti membatalkan dialog persetujuan Google, **Then** sistem mengembalikan peneliti ke `SCR-01` dengan pemberitahuan "Proses login dibatalkan" tanpa membuat sesi.
+3. **Given** peneliti berada di `SCR-02` (*Alternate Course A2*), **When** peneliti menyetujui profil dasar tetapi menolak izin `drive.readonly`, **Then** sistem tetap menerbitkan sesi profil peneliti dengan status akses Drive nonaktif dan menampilkan modal pemulihan izin pada `SCR-04`.
+4. **Given** token akses Google Drive telah kedaluwarsa (*Alternate Course A3*), **When** sistem menjalankan pembaruan token otomatis namun *refresh token* telah dicabut secara eksternal, **Then** sistem menandai status Drive terputus dan meminta otorisasi ulang melalui `SCR-04`.
 
-## 4. Initial Domain Model (Noun-Phrase Extraction)
-<!--
-  Rosenberg Rule (Ch. 2, Fig. 2-2): Initial Domain Model hanya berisi nama class domain dan
-  relasi dasar has-a (o--) / is-a (<|--). Belum ada atribut, operasi/method, maupun multiplicity.
-  Atribut baru ditambahkan pada Updated Domain Model (plan.md Section 2).
--->
+### Sub-Use Case 2 — `UC-01.2`: Terminate Session / Logout (Priority: P2)
 
-```mermaid
-classDiagram
-    class ResearcherAccount
-    class UserSession
-    class OAuthCredential
+- **Primary Actor**: Peneliti
+- **Scenario Summary**: Peneliti mengakhiri sesi aktif dari header dashboard sehingga sesi lokal dinonaktifkan dan kuki sesi peramban dibersihkan.
 
-    ResearcherAccount o-- UserSession : has-a
-    ResearcherAccount o-- OAuthCredential : has-a
-```
+**Acceptance Scenarios**:
 
-- **ResearcherAccount**: Entitas bisnis utama yang merepresentasikan Peneliti pengguna aplikasi Paper Generator.
-- **UserSession**: Entitas yang mencatat status keaktifan sesi Peneliti pada peramban/aplikasi.
-- **OAuthCredential**: Kredensial hasil otorisasi Google OAuth yang menyimpan otoritas token dan hak akses Drive.
+1. **Given** peneliti memiliki sesi aktif di `SCR-03`, **When** peneliti menekan tombol "Logout", **Then** sistem menonaktifkan rekaman sesi di basis data, menghapus kuki sesi peramban, dan mengarahkan tampilan kembali ke `SCR-01`.
 
 ---
 
-## 5. Requirements Traceability
+## 3. System Requirements
 
-### Functional Requirements (FR)
+### 3.1 Functional Requirements (FR)
+
 - **FR-001**: Sistem MUST menyediakan tombol "Login with Google" pada halaman awal (`SCR-01`).
-- **FR-002**: Sistem MUST menjalankan OAuth 2.0 consent flow dengan scope profil dasar (`openid`, `email`, `profile`) dan scope baca terbatas Google Drive (`drive.readonly` atau scope spesifik berkas).
-- **FR-003**: Sistem MUST membuat sesi terautentikasi untuk Peneliti setelah consent OAuth berhasil dan mengarahkan ke halaman workspace (`SCR-03`).
-- **FR-004**: Sistem MUST meng-ekstrak dan menyimpan informasi profil dasar Peneliti (nama lengkap, alamat email, dan URL foto profil jika ada).
-- **FR-005**: Sistem MUST menyediakan fungsi "Logout" yang menghapus sesi lokal Peneliti dan mengembalikan peramban ke halaman landing (`SCR-01`).
-- **FR-006**: Sistem MUST menangani skenario penolakan scope Google Drive dengan menampilkan penjelasan edukatif di `SCR-04` tanpa memblokir sesi login profil dasar Peneliti.
-- **FR-007**: Sistem MUST secara otomatis memperbarui *access token* yang kedaluwarsa menggunakan *refresh token* yang valid tanpa meminta Peneliti login ulang secara manual.
-- **FR-008**: Sistem MUST mendeteksi pencabutan akses token eksternal (dari Google Account Settings) dan meminta otorisasi ulang saat Peneliti mencoba mengakses fitur Drive.
+- **FR-002**: Sistem MUST menjalankan alur persetujuan OAuth 2.0 dengan scope profil dasar (`openid`, `email`, `profile`) dan scope baca terbatas Google Drive (`drive.readonly`).
+- **FR-003**: Sistem MUST menerbitkan sesi lokal terautentikasi bagi peneliti setelah persetujuan OAuth berhasil dan mengarahkan peramban ke halaman workspace (`SCR-03`).
+- **FR-004**: Sistem MUST menyimpan informasi profil dasar peneliti (nama lengkap, alamat email unik, dan URL foto profil apabila tersedia).
+- **FR-005**: Sistem MUST menyediakan fungsi "Logout" yang menonaktifkan sesi lokal peneliti, menghapus kuki sesi, dan mengembalikan peramban ke `SCR-01`.
+- **FR-006**: Sistem MUST menangani penolakan scope Google Drive dengan menampilkan penjelasan edukatif dan opsi hubungkan ulang pada `SCR-04` tanpa memblokir sesi profil dasar peneliti.
+- **FR-007**: Sistem MUST memperbarui *access token* yang kedaluwarsa secara otomatis menggunakan *refresh token* yang masih berlaku tanpa mewajibkan login ulang manual.
+- **FR-008**: Sistem MUST mendeteksi pencabutan izin eksternal dari pengaturan akun Google dan meminta otorisasi ulang melalui `SCR-04` saat fitur Drive diakses.
 
-### Non-Functional Requirements (NFR)
-- **NFR-001 (Performance)**: Alur login dari penekanan tombol di `SCR-01` hingga perampungan sesi lokal di `SCR-03` MUST selesai dalam durasi < 2 detik (di luar waktu respons pihak ketiga Google).
-- **NFR-002 (Security - Constitution Alignment)**: Semua *access token* dan *refresh token* MUST NOT disimpan dalam bentuk plaintext. Token wajib dienkripsi saat disimpan di database dan ditransmisikan melalui koneksi terenkripsi (HTTPS).
-- **NFR-003 (Usability & Error Resilience)**: Setiap kegagalan OAuth (pembatalan pengguna, masalah jaringan, token invalid) MUST menampilkan pesan kesalahan ramah pengguna yang jelas dan solusi tindakan perbaikan.
-- **NFR-004 (Data Privacy)**: Aplikasi MUST mematuhi prinsip akses minimal (*least privilege*) dan hanya meminta scope Google Drive yang relevan untuk pembacaan dokumen referensi.
+### 3.2 Non-Functional Requirements (NFR)
+
+- **NFR-001 (Performance)**: Pemrosesan callback login hingga pembentukan sesi lokal di `SCR-03` MUST selesai dalam waktu kurang dari 2 detik di luar latensi server eksternal Google.
+- **NFR-002 (Security)**: Seluruh *access token* dan *refresh token* MUST NOT disimpan dalam bentuk teks terbuka (*plaintext*); token wajib dienkripsi sebelum disimpan di basis data dan ditransmisikan melalui koneksi aman.
+- **NFR-003 (Usability & Error Resilience)**: Setiap kegagalan OAuth (pembatalan pengguna, gangguan jaringan, maupun pencabutan token) MUST menampilkan pesan ramah pengguna yang jelas beserta tindakan pemulihannya.
+- **NFR-004 (Data Privacy)**: Aplikasi MUST mematuhi prinsip hak akses minimal (*least privilege*) dengan hanya meminta izin baca dokumen referensi yang relevan.
+
+### 3.3 Core Domain Vocabulary Summary
+
+- **`ResearcherAccount`**: Representasi identitas peneliti pengguna aplikasi Telaah berbasis akun Google unik.
+- **`UserSession`**: Representasi masa aktif sesi autentikasi lokal peneliti pada aplikasi.
+- **`OAuthCredential`**: Representasi kredensial otorisasi Google OAuth beserta status pemberian hak akses baca Google Drive.
 
 ---
 
-## 6. Success Criteria & Scope Boundaries
+## 4. Success Criteria & Scope Boundaries
 
-- **SC-001**: Minimal 95% Peneliti berhasil menyelesaikan alur login dan penautan Google Drive dalam waktu < 5 detik.
-- **SC-002**: 100% token otorisasi tersimpan dalam keadaan terenkripsi sesuai prinsip Secure Auth di Konstitusi Proyek.
-- **SC-003**: Sesi Peneliti tetap aktif dan berfungsi lancar tanpa terputus secara tidak wajar selama periode kerja normal melalui mekanisme refresh token otomatis.
+### Measurable Success Criteria
+
+- **SC-001**: Minimal 95% alur login dan penautan Google Drive selesai dalam waktu kurang dari 5 detik pada kondisi jaringan normal.
+- **SC-002**: 100% token otorisasi Google tersimpan dalam bentuk terenkripsi pada penyimpanan persisten.
+- **SC-003**: Sesi peneliti tetap berjalan tanpa interupsi login ulang selama masa aktif sesi melalui mekanisme pembaruan token otomatis.
+
+### Assumptions & Out of Scope
+
+- **Assumptions**: Peneliti memiliki akun Google aktif; konfigurasi Google Cloud OAuth Client telah terdaftar dengan URI callback aplikasi.
 - **Out of Scope**:
-  - Pengelolaan kredensial lokal (username/password) — autentikasi murni menggunakan Google OAuth 2.0.
-  - Pemilihan dan pemrosesan berkas Drive spesifik menjadi embedding pgvector (dikelola dalam fitur RAG Pipeline terpisah).
-  - Manajemen peran/role institusi kompleks (di luar lingkup login dasar peneliti).
+  - Autentikasi menggunakan pasangan username dan kata sandi lokal.
+  - Penelusuran, pengunduhan, dan ekstraksi teks berkas Google Drive (dicakup pada `UC-02`).
+  - Pembuatan indeks vektor dokumen (dicakup pada `UC-03`) serta manajemen peran multi-institusi.
 
 ---
 
-## 7. Git & Version Control Strategy
+## 5. ICONIX Requirements Review & Artifact Verification (Specification Gate)
 
-- **Feature Branch**: `001-google-oauth-login`
-- **Conventional Commits Standard**:
-  - `feat(auth)`: Tambah komponen UI tombol login dan handler callback OAuth
-  - `feat(session)`: Implementasi manajemen sesi peneliti dan enkripsi token
-  - `test(auth)`: Pengujian skenario sunny-day dan rainy-day alur OAuth
-  - `chore(auth)`: Scaffolding dan integrasi alur otorisasi
-- **Major Milestone Checkpoints**:
-  - **Milestone 1 (Foundation)**: `feat(auth): definisikan entitas domain Peneliti, Sesi, dan Kredensial`
-  - **Milestone 2 (OAuth Flow)**: `feat(auth): selesaikan alur otorisasi Google OAuth dan konsent Drive`
-  - **Milestone 3 (Session & Security)**: `feat(session): enkripsi token, auto refresh, dan penanganan logout`
+### Generated Requirements Analysis Artifacts (`./iconix/`)
+
+| Artifact | File Path | Format & Canonical Rule | Generated & Checked |
+| --- | --- | --- | :---: |
+| **GUI Storyboard** | [`./iconix/gui-storyboard.md`](./iconix/gui-storyboard.md) | Markdown + Mermaid alur navigasi layar (`SCR-01` s.d. `SCR-04`) | [x] |
+| **Initial Domain Model** | [`./iconix/domain-model.mmd`](./iconix/domain-model.mmd) | Mermaid `classDiagram` — hanya nama kelas domain + `o--` (**tanpa atribut, tanpa method, tanpa multiplisitas**) | [x] |
+| **Use Case Diagram** | [`./iconix/use-case.puml`](./iconix/use-case.puml) | PlantUML `@startuml` monokrom — Aktor `PENELITI`, `rectangle` + `package`, relasi `<<extend>>` | [x] |
+| **Use Case Scenarios** | [`./iconix/use-case-scenarios.md`](./iconix/use-case-scenarios.md) | Kalimat aktif *Basic Course* & *Alternate Courses* merujuk nama layar dan objek domain | [x] |
+
+### Specification Gate Checklist
+
+| Review Criterion | Status | Verification Notes |
+| --- | :---: | --- |
+| **1. Initial Domain Model Purity** | PASS | `./iconix/domain-model.mmd` murni memuat `ResearcherAccount`, `UserSession`, dan `OAuthCredential` dengan agregasi `has-a` tanpa atribut maupun operasi. |
+| **2. Disintermangled Use Cases & FRs** | PASS | `FR-001`..`FR-008` dan `NFR-001`..`NFR-004` berada di `spec.md`, terpisah bersih dari narasi skenario aktif di `./iconix/use-case-scenarios.md`. |
+| **3. Grounded Screen & Noun Vocabulary** | PASS | Seluruh skenario `UC-01.1` dan `UC-01.2` merujuk konsisten ke `SCR-01`..`SCR-04` serta entitas domain awal, mencakup jalur utama dan alternatif `A1`..`A4`. |
+| **4. Verifiable Acceptance Criteria** | PASS | Seluruh kebutuhan fungsional memiliki skenario penerimaan *Given/When/Then* yang dapat diuji. |
+| **5. Constitution Compliance** | PASS | Spesifikasi mematuhi seluruh Core Principles dan Development Constraints pada `.specify/memory/constitution.md`. |
+
+*SPECIFICATION GATE STATUS*: **[APPROVED TO PROCEED TO PRELIMINARY DESIGN]**

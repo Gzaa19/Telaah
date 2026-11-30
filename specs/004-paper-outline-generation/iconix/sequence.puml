@@ -1,0 +1,139 @@
+@startuml
+' Sequence Diagram: 004-paper-outline-generation (UC-04.1..UC-04.5)
+' Phase: Detailed Design (Rosenberg & Stephens, Ch. 8)
+' Reviewed at: Critical Design Review (CDR) Gate in ../plan.md
+
+autoactivate off
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam responseMessageBelowArrow true
+
+actor "Peneliti" as Peneliti
+boundary "SCR-01: SetupUI" as SCR01
+boundary "SCR-02: ProgressModal" as SCR02
+boundary "SCR-03: EditorialCanvas" as SCR03
+boundary "SCR-05: DiagnosticModal" as SCR05
+boundary "OutlineRouter" as Router
+control "OutlineService" as Svc
+control "TemplateParser" as Parser
+control "ChunkRetriever" as Retr
+control "LLMSynthesizer" as LLM
+control "OutlineRepository" as Repo
+entity "DocumentIndexVersion" as DocIdxE
+entity "DocumentChunk" as ChunkE
+entity "PaperOutline" as OutlineE
+entity "OutlineSection" as SectionE
+entity "SectionField" as FieldE
+entity "SourceReference" as RefE
+
+note left of Peneliti
+  <b>UC-04.1 & UC-04.5: Generate Outline & Diagnose Template</b>
+  1. Pilih dokumen Indexed, templat iciCos, & bahasa -> verifikasi akses & concurrent guard -> SCR-02.
+  2. Parse templat (A2 -> SCR-05) -> retrieve chunk per field -> sintesis LLM / [NEEDS INPUT] ->
+     validasi struktur (maks 2x retry) -> simpan PaperOutline v1 -> SCR-03.
+  --
+  <b>UC-04.2, UC-04.3 & UC-04.4:</b>
+  3. Edit field -> tandai Edited; Regenerasi -> fork vX+1 & salin Edited;
+     Approve -> kunci Approved (edit pasca-approve mem-fork Draft vX+1).
+end note
+
+== UC-04.1 & UC-04.5: Generate Outline from Template & Indexed Document ==
+
+Peneliti -> SCR01 : select_doc_template_language(doc_id, template_id, language)
+SCR01 -> Router : generate_outline(req)
+Router -> Svc : generate_outline(researcher_id, doc_id, template_id, language)
+Svc -> Svc : validate_generate_request(researcher_id, doc_id)
+Svc -> DocIdxE : verify_owner_and_active_index(researcher_id, doc_id)
+DocIdxE --> Svc : active_index_version
+Svc -> Svc : assert_no_active_generation(doc_id)
+Svc -> Repo : create_outline(version=1, status="preparing")
+Repo -> OutlineE : insert()
+Svc --> Router : outline_id
+Router --> SCR01 : AcceptedResponse(outline_id)
+SCR01 -> SCR02 : open_progress_modal(outline_id)
+
+note over Svc, LLM : Async Background Generation Worker
+Svc -> Parser : parse_template(template_id)
+
+alt A2 (UC-04.5): Template Files Missing or Corrupt
+    Parser --> Svc : raise TemplateDiagnosticError(details)
+    Svc -> Repo : update_outline_status(outline_id, "failed")
+    SCR02 -> SCR05 : show_diagnostic_modal(details)
+    SCR05 --> Peneliti : render_template_diagnostics()
+else Basic Course: OutlineDefinition Normalized (DOCX + YAML Precedence)
+    Parser --> Svc : outline_definition
+    Svc -> Repo : update_outline_status(outline_id, "reading")
+
+    loop For each section_rule and field_rule in outline_definition
+        Svc -> Retr : retrieve_for_field(field_key, section_type, active_index_version.id, top_k=5)
+        Retr -> ChunkE : cosine_search(field_query_vector, top_k=5)
+        ChunkE --> Retr : matched_chunks
+        Retr --> Svc : chunk_contexts
+        Svc -> Repo : update_outline_status(outline_id, "generating")
+        Svc -> LLM : synthesize_field(field_rule, chunk_contexts, language)
+        LLM --> Svc : FieldResult(content_or_needs_input, provenance_refs)
+    end
+
+    Svc -> Repo : update_outline_status(outline_id, "validating")
+    Svc -> Svc : validate_outline_structure(draft_sections, outline_definition)
+
+    alt Basic Course: Structure Valid
+        Svc -> Repo : create_outline_with_sections(outline_id, sections, fields, refs)
+        Repo -> SectionE : bulk_insert()
+        Repo -> FieldE : bulk_insert()
+        Repo -> RefE : bulk_insert()
+        Svc -> Repo : update_outline_status(outline_id, "ready")
+        SCR02 -> SCR03 : navigate_to_canvas(outline_id)
+        SCR03 --> Peneliti : render_editorial_canvas()
+    else A6 / A7: Schema Validation Failed After Retries or LLM Timeout
+        Svc -> Repo : update_outline_status(outline_id, "failed")
+        SCR02 --> Peneliti : show_failure_and_retry()
+    end
+end
+
+== UC-04.2: Review & Edit Outline Section Fields ==
+
+Peneliti -> SCR03 : edit_field(outline_id, field_id, content)
+SCR03 -> Router : update_section_field(outline_id, field_id, req)
+Router -> Svc : update_field_content(outline_id, field_id, content, researcher_id)
+Svc -> Repo : update_field_content(field_id, content)
+Repo -> FieldE : set_edited(content, is_edited=True)
+Repo -> SectionE : set_status("edited")
+Repo --> Svc : SectionFieldResponse
+Svc --> Router : SectionFieldResponse
+Router --> SCR03 : render_edited_badge()
+
+== UC-04.3: Regenerate Outline (Preserve Edited Sections by Default) ==
+
+Peneliti -> SCR03 : confirm_regenerate(outline_id, reset_all)
+SCR03 -> Router : regenerate_outline(outline_id, req)
+Router -> Svc : fork_outline_version(outline_id, reset_all)
+Svc -> Repo : create_outline(version=vX_plus_1, status="preparing")
+opt reset_all == false
+    Svc -> Repo : clone_edited_sections(outline_id, new_outline_id)
+end
+Svc -> Retr : retrieve_for_field(non_edited_fields, active_index_version.id, top_k=5)
+Svc -> LLM : synthesize_field(non_edited_fields, chunk_contexts, language)
+Svc -> Repo : create_outline_with_sections(new_outline_id, sections, fields, refs)
+Router --> SCR03 : AcceptedResponse(new_outline_id)
+
+== UC-04.4: Approve Outline & Immutable Post-Approval Fork ==
+
+Peneliti -> SCR03 : click_approve(outline_id)
+SCR03 -> Router : approve_outline(outline_id)
+Router -> Svc : check_needs_input(outline_id)
+Svc -> Svc : approve_outline(outline_id, researcher_id)
+Svc -> Repo : approve_outline(outline_id)
+Repo -> OutlineE : set_approved(approval_status="approved", approved_at)
+Router --> SCR03 : ApproveResponse
+
+opt A1 (UC-04.4): Researcher Edits an Approved Outline
+    Peneliti -> SCR03 : attempt_edit_on_approved(outline_id)
+    SCR03 -> Router : fork_approved_outline(outline_id)
+    Router -> Svc : fork_on_edit_attempt(outline_id, researcher_id)
+    Svc -> Repo : create_outline(version=vX_plus_1, status="ready")
+    Router --> SCR03 : open_forked_draft(new_outline_id)
+end
+@enduml

@@ -1,0 +1,91 @@
+%% Updated Domain Model: 003-document-indexing-embedding
+%% Phase: Analysis & Preliminary Design (Rosenberg & Stephens, Ch. 5, Fig. 5-18 & 5-19)
+%% Reviewed at: Preliminary Design Review (PDR) Gate in ../plan.md
+%% STRICT RULE: Refined domain classes (IndexingRecord -> DocumentIndexVersion + IndexingJob + metadata) + attributes; NO methods yet.
+
+classDiagram
+    class Document {
+        +UUID id
+        +UUID researcher_id
+        +String import_status
+        +String source_checksum
+    }
+
+    class ExtractedText {
+        +UUID id
+        +UUID document_id
+        +Text full_text
+        +Integer total_pages
+    }
+
+    class DocumentIndexVersion {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +String status
+        +String model_name
+        +String model_version
+        +String model_commit_hash
+        +Integer embedding_dimension
+        +Integer chunk_size
+        +Integer chunk_overlap
+        +String preprocessing_version
+        +String source_checksum
+        +String index_fingerprint
+        +Boolean is_active
+        +Integer total_chunks
+        +String failure_reason
+        +DateTime started_at
+        +DateTime completed_at
+        +DateTime created_at
+    }
+
+    class DocumentChunk {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +UUID index_version_id
+        +Integer chunk_index
+        +Text chunk_text
+        +Vector_768 embedding
+        +Integer page_number
+        +String section_name
+        +JSONB source_metadata
+        +DateTime created_at
+    }
+
+    class IndexingJob {
+        +UUID id
+        +UUID document_id
+        +UUID researcher_id
+        +UUID index_version_id
+        +String status
+        +String current_stage
+        +String failure_reason
+        +Integer retry_count
+        +Integer max_retries
+        +DateTime enqueued_at
+        +DateTime started_at
+        +DateTime completed_at
+        +DateTime heartbeat_at
+    }
+
+    class EmbeddingModelMetadata {
+        +String model_name
+        +String model_version
+        +Integer embedding_dimension
+    }
+
+    class ChunkingConfiguration {
+        +Integer chunk_size
+        +Integer chunk_overlap
+        +String splitter_type
+        +String preprocessing_version
+    }
+
+    Document o-- ExtractedText : has-a
+    Document o-- DocumentIndexVersion : tracked_by
+    DocumentIndexVersion o-- DocumentChunk : produces
+    IndexingJob --> DocumentIndexVersion : drives
+    DocumentIndexVersion --> EmbeddingModelMetadata : uses_model
+    DocumentIndexVersion --> ChunkingConfiguration : uses_config

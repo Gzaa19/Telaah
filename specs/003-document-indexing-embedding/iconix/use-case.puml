@@ -1,0 +1,36 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam linetype polyline
+skinparam nodesep 20
+skinparam ranksep 60
+
+actor "PENELITI" as Peneliti
+
+rectangle "SISTEM APLIKASI TELAAH" {
+  package "PENGINDEKSAN DOKUMEN DAN EMBEDDING LOKAL (UC-03)" {
+    usecase "Mengimpor Dokumen\nPenelitian (UC-02)" as ImportDoc
+    usecase "Mengindeks Dokumen &\nEmbedding Lokal" as IndexDoc
+    usecase "Memantau Status &\nDetail Indeks" as MonitorIndex
+    usecase "Menguji Pencarian\nKemiripan Dokumen" as TestSimilarity
+    usecase "Mengulang Pengindeksan\nGagal" as RetryIndex
+    usecase "Mengindeks Ulang\nDokumen (Arsip Versi)" as ReindexDoc
+  }
+}
+
+' Asosiasi Peneliti
+Peneliti -- ImportDoc
+Peneliti -- MonitorIndex
+
+' Relasi Include (Base ..> Included) & Extend (Base <.. Extension)
+ImportDoc ..> IndexDoc : <<include>>
+RetryIndex ..> IndexDoc : <<include>>
+ReindexDoc ..> IndexDoc : <<include>>
+
+MonitorIndex <.. TestSimilarity : <<extend>>
+MonitorIndex <.. RetryIndex : <<extend>>
+MonitorIndex <.. ReindexDoc : <<extend>>
+@enduml

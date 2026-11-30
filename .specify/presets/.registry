@@ -2,9 +2,9 @@
   "schema_version": "1.0",
   "presets": {
     "iconix-preset": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "source": "local",
-      "manifest_hash": "sha256:d7ccc6179c2f74b3bc0d0d1d87485a41cbeff6e43b217b4f11f7edbc48466af9",
+      "manifest_hash": "sha256:4221b2238238b729b78d6b13bbfd35f9710d8b2ab270b875b7d2820911a71e09",
       "enabled": true,
       "priority": 10,
       "registered_commands": {},
